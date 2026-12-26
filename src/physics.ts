@@ -36,7 +36,7 @@ export function findNearestTrackInfo(
   let bestDistSq = Infinity;
 
   if (hintIdx != null && hintIdx >= 0 && hintIdx < n) {
-    for (let offset = -18; offset <= 18; offset++) {
+    for (let offset = -24; offset <= 24; offset++) {
       const i = (hintIdx + offset + n) % n;
       const p = samples[i].pos;
       const dx = x - p.x;
@@ -49,7 +49,7 @@ export function findNearestTrackInfo(
     }
   }
 
-  if (bestDistSq > 48 * 48) {
+  if (bestDistSq > 55 * 55) {
     for (let i = 0; i < n; i++) {
       const p = samples[i].pos;
       const dx = x - p.x;
@@ -160,7 +160,7 @@ export function computeRacerProgressScore(track: TrackData, racer: Racer): numbe
   }
   const cp = track.checkpoints[racer.nextCheckpoint];
   const distToNext = Math.hypot(cp.pos.x - racer.x, cp.pos.z - racer.z);
-  const frac = clamp(1 - distToNext / (track.length / NUM_CHECKPOINTS + 45), 0, 0.99);
+  const frac = clamp(1 - distToNext / (track.length / NUM_CHECKPOINTS + 50), 0, 0.99);
   return racer.completedCheckpoints + frac;
 }
 
@@ -173,7 +173,13 @@ export interface PhysicsContext {
 }
 
 // ============================================================================
-// 街機向量分離甩尾物理（精準小幅度側滑＋跑道實體圍欄碰撞＋氮氣加速）
+// 街頭自由飄移／鐘擺連甩物理（Car Parking / Street Drift 風格）
+// 特色：
+//  1. 速度向量（Velocity）與車頭朝向（Heading）分離計算
+//  2. 不鎖死單邊方向！按住空白鍵／Shift 甩尾時可左右自由反打、S 彎鐘擺連甩
+//  3. 陀螺儀防失控輔助（Gyro Stabilizer）：自動穩在帥氣 30°～38° 橫移角，絕不打轉
+//  4. 彎心推進力（Apex Drive）：橫移同時穩穩沿彎道內線收彎，不會外拋撞牆
+//  5. 濃郁雙後輪白煙＋加長胎痕＋藍金出彎小加速＋紫藍氮氣加速
 // ============================================================================
 export function stepRacerPhysics(
   racer: Racer,
@@ -199,7 +205,7 @@ export function stepRacerPhysics(
   const curbRatio = clamp(GAME_CONFIG.curbSpeedRatio + vDef.curbBonus, 0.65, 0.98);
   const maxDriftRad = (GAME_CONFIG.maxDriftAngleDeg * Math.PI) / 180;
 
-  // 1. 車頭朝向（Heading）與既有速度向量（Velocity）分解
+  // 1. 分解目前車頭朝向（Heading）與既有速度向量（Velocity）
   let fwdX = -Math.sin(racer.yaw);
   let fwdZ = -Math.cos(racer.yaw);
   let rightX = Math.cos(racer.yaw);
@@ -231,7 +237,7 @@ export function stepRacerPhysics(
       racer.isNitro = false;
     }
   } else {
-    if (racer.isDrifting && totalSpeed > baseMax * 0.28) {
+    if (racer.isDrifting && Math.abs(racer.slipAngle) > 0.14 && totalSpeed > baseMax * 0.25) {
       racer.nitro = Math.min(100, racer.nitro + GAME_CONFIG.nitroDriftChargeRate * dt);
     } else if (!racer.onCurb && vFwd > baseMax * 0.35) {
       racer.nitro = Math.min(100, racer.nitro + 4.5 * dt);
@@ -240,40 +246,48 @@ export function stepRacerPhysics(
 
   const nitroMult = racer.isNitro ? GAME_CONFIG.nitroSpeedMult : 1.0;
   const combinedBoostMult = Math.min(
-    1.44,
+    1.46,
     Math.max(miniTurboMult, nitroMult) + (racer.isNitro && racer.boostTimer > 0 ? 0.07 : 0)
   );
 
-  // 3. 柔順轉向過濾
-  const steerRamp = 1 - Math.exp(-12.0 * dt);
+  // 3. 轉向平滑過濾
+  const steerRamp = 1 - Math.exp(-12.5 * dt);
   racer.smoothSteer += (input.steer - racer.smoothSteer) * steerRamp;
   racer.isBraking = !!(input.brake && vFwd > 1.0);
 
-  // 4. 甩尾狀態機（緊湊好控，不外拋）
-  const minDriftSpeed = baseMax * 0.28;
+  // 4. 自由街頭甩尾狀態機（不鎖死方向，可隨時左右鐘擺連甩！）
+  const minDriftSpeed = baseMax * 0.24;
   const wantsDrift = !!(input.drift && vFwd > minDriftSpeed && !input.brake);
 
   if (wantsDrift) {
     if (!racer.isDrifting) {
-      if (Math.abs(input.steer) > 0.1) {
+      if (Math.abs(input.steer) > 0.08 || Math.abs(racer.slipAngle) > 0.16) {
         racer.isDrifting = true;
-        racer.driftDir = Math.sign(input.steer);
+        racer.driftDir = Math.sign(input.steer || racer.slipAngle || 1);
         racer.driftCharge = 0;
         racer.gripRecoveryTimer = 0;
       }
     } else {
-      const inwardBonus = input.steer * racer.driftDir > 0 ? 1.25 : 0.80;
-      racer.driftCharge += dt * vDef.driftChargeMult * inwardBonus;
+      // 動態追蹤目前橫滑方向，支援 S 彎左甩→右甩無縫銜接！
+      if (Math.abs(racer.slipAngle) > 0.12) {
+        racer.driftDir = Math.sign(racer.slipAngle);
+      } else if (Math.abs(input.steer) > 0.1) {
+        racer.driftDir = Math.sign(input.steer);
+      }
+      // 只要有明顯側滑角就持續累積集氣（連甩越久集氣越滿！）
+      const slideFactor = clamp(Math.abs(racer.slipAngle) / 0.36, 0.45, 1.35);
+      racer.driftCharge += dt * vDef.driftChargeMult * slideFactor;
     }
   } else if (racer.isDrifting) {
+    // 放開甩尾鍵 → 0.28 秒平滑恢復側向抓地力＋觸發出彎小加速
     if (racer.driftCharge >= DRIFT_TIER2_TIME) {
       racer.boostTier = 2;
-      racer.boostTimer = 1.3;
-      vFwd = Math.max(vFwd, baseMax * 1.09);
+      racer.boostTimer = 1.35;
+      vFwd = Math.max(vFwd, baseMax * 1.10);
     } else if (racer.driftCharge >= DRIFT_TIER1_TIME) {
       racer.boostTier = 1;
-      racer.boostTimer = 0.82;
-      vFwd = Math.max(vFwd, baseMax * 1.04);
+      racer.boostTimer = 0.85;
+      vFwd = Math.max(vFwd, baseMax * 1.05);
     }
     racer.isDrifting = false;
     racer.driftDir = 0;
@@ -281,9 +295,9 @@ export function stepRacerPhysics(
     racer.gripRecoveryTimer = GAME_CONFIG.driftGripRecoverySec;
   }
 
-  // 5. 車頭朝向（Heading）更新（靜止不可原地轉彎；甩尾內切與反打弧度精準收斂）
+  // 5. 車頭朝向（Heading）自由控制＋陀螺儀防失控輔助（Gyro Stabilizer）
   const minTurnSpeed = 1.0;
-  const fullTurnSpeed = 11.5;
+  const fullTurnSpeed = 11.0;
   let turnRatio = 0;
   if (totalSpeed > minTurnSpeed) {
     turnRatio = clamp((totalSpeed - minTurnSpeed) / (fullTurnSpeed - minTurnSpeed), 0, 1);
@@ -291,21 +305,27 @@ export function stepRacerPhysics(
   const reverseSign = vFwd >= -0.2 ? 1 : -1;
 
   if (racer.isDrifting) {
-    const steerMod = input.steer * racer.driftDir; // +1 同向切彎, 0 放開維持弧度, -1 反打拉寬
-    let headingTurnRate: number;
-    if (steerMod >= 0) {
-      headingTurnRate = racer.driftDir * (0.48 + steerMod * 0.56) * baseTurn * GAME_CONFIG.driftTurnBoost;
-    } else {
-      headingTurnRate = racer.driftDir * (0.48 + steerMod * 0.72) * baseTurn;
+    // 玩家左右自由轉向（想切彎就按彎內，想換邊連甩直接按反方向，超絲滑！）
+    let yawRate = racer.smoothSteer * baseTurn * GAME_CONFIG.driftTurnBoost;
+
+    // 陀螺儀穩定力道：當側滑角接近上限時自動提供柔順阻尼，穩穩停在 30°～38° 帥氣橫移角不打轉！
+    if (totalSpeed > 4 && vFwd > 0) {
+      const currentVelYaw = Math.atan2(-racer.vx, -racer.vz);
+      const curSlip = normalizeAngle(racer.yaw - currentVelYaw);
+      const gyroPull = -curSlip * GAME_CONFIG.driftGyroStrength * (Math.abs(curSlip) / maxDriftRad);
+      // 放開左右鍵時，陀螺儀會讓車身保持柔和流暢的滑行角度慢慢回順
+      const idleHold = Math.abs(input.steer) < 0.08 ? -curSlip * 0.65 : 0;
+      yawRate += gyroPull + idleHold;
     }
-    racer.yaw = normalizeAngle(racer.yaw + headingTurnRate * turnRatio * dt);
+
+    racer.yaw = normalizeAngle(racer.yaw + yawRate * turnRatio * dt);
   } else {
     racer.yaw = normalizeAngle(
       racer.yaw + racer.smoothSteer * baseTurn * turnRatio * reverseSign * dt
     );
   }
 
-  // 6. 嚴格限制最大甩尾夾角（預設 24°，避免大幅外拋或失控打轉！）
+  // 6. 硬性保護上限：確保車頭與移動方向夾角絕不超過 maxDriftAngleDeg（38°），永遠不會 Spin！
   if (totalSpeed > 3.5 && vFwd > 0) {
     const currentVelYaw = Math.atan2(-racer.vx, -racer.vz);
     const rawSlip = normalizeAngle(racer.yaw - currentVelYaw);
@@ -323,26 +343,26 @@ export function stepRacerPhysics(
   vFwd = racer.vx * fwdX + racer.vz * fwdZ;
   vLat = racer.vx * rightX + racer.vz * rightZ;
 
-  // 7. 動態側向摩擦力（正常高抓地 → 甩尾降至 48% 精準滑行 → 0.25s 平滑恢復）
+  // 7. 動態側向摩擦力（Lateral Grip）
   const normalGrip = GAME_CONFIG.normalLateralGrip;
   const driftGrip = normalGrip * GAME_CONFIG.driftLateralGripRatio;
   let currentLateralGrip = normalGrip;
 
   if (racer.isDrifting) {
-    const counterSteerBonus = input.steer * racer.driftDir < -0.1 ? 1.25 : 1.0;
-    currentLateralGrip = driftGrip * counterSteerBonus;
+    currentLateralGrip = driftGrip;
   } else if (racer.gripRecoveryTimer > 0) {
     racer.gripRecoveryTimer = Math.max(0, racer.gripRecoveryTimer - dt);
     const recoveryT = 1 - racer.gripRecoveryTimer / Math.max(0.05, GAME_CONFIG.driftGripRecoverySec);
     currentLateralGrip = driftGrip + (normalGrip - driftGrip) * recoveryT;
   }
 
+  // 側向摩擦衰減＋街頭甩尾動能回饋（把被吸收的側向滑移力道轉成沿車頭方向的彎心推力！）
   const latDecay = Math.exp(-currentLateralGrip * dt);
   const prevAbsLat = Math.abs(vLat);
   vLat *= latDecay;
   const shedLat = prevAbsLat - Math.abs(vLat);
   if (vFwd > 0 && shedLat > 0) {
-    vFwd += shedLat * (racer.isDrifting ? 0.45 : 0.65);
+    vFwd += shedLat * (racer.isDrifting ? 0.58 : 0.68);
   }
 
   // 8. 縱向油門／煞車／倒車／氮氣推力
@@ -358,7 +378,7 @@ export function stepRacerPhysics(
     if (vFwd < 0) {
       vFwd = Math.min(0, vFwd + GAME_CONFIG.brakeForce * dt);
     } else if (vFwd < effectiveMax) {
-      const headroom = clamp(1 - (vFwd / (effectiveMax * 1.32)) * 0.28, 0.50, 1);
+      const headroom = clamp(1 - (vFwd / (effectiveMax * 1.32)) * 0.26, 0.52, 1);
       vFwd = Math.min(effectiveMax, vFwd + baseAccel * accelBoostMult * headroom * dt);
     }
   } else if (input.brake && !input.throttle) {
@@ -379,11 +399,11 @@ export function stepRacerPhysics(
 
   if (vFwd > effectiveMax) {
     const excess = vFwd - effectiveMax;
-    vFwd = effectiveMax + excess * Math.exp(-3.2 * dt);
+    vFwd = effectiveMax + excess * Math.exp(-3.0 * dt);
     if (vFwd - effectiveMax < 0.2) vFwd = effectiveMax;
   } else if (vFwd < -effectiveReverseMax) {
     const excess = -effectiveReverseMax - vFwd;
-    vFwd = -effectiveReverseMax - excess * Math.exp(-3.2 * dt);
+    vFwd = -effectiveReverseMax - excess * Math.exp(-3.0 * dt);
   }
 
   // 9. 重組世界座標速度向量並移動
@@ -392,8 +412,7 @@ export function stepRacerPhysics(
   racer.x += racer.vx * dt;
   racer.z += racer.vz * dt;
 
-  // 10. 【跑道邊界實體圍欄碰撞】
-  //     車身絕不穿出圍欄、輕微彈性反推＋沿護欄滑行導引（不卡死）＋撞擊火花！
+  // 10. 跑道邊界實體圍欄碰撞（不穿牆、不卡車、刮牆火花！）
   const postInfo = findNearestTrackInfo(ctx.track, racer.x, racer.z, racer.lastTrackIdx);
   racer.lastTrackIdx = postInfo.idx;
   racer.onCurb = postInfo.dist > TRACK_HALF_WIDTH - 0.6;
@@ -407,17 +426,15 @@ export function stepRacerPhysics(
 
     const outwardSpeed = racer.vx * nx + racer.vz * nz;
     if (outwardSpeed > 0) {
-      // 消除朝牆外速度並給 15% 柔和回彈，讓賽車順著護欄導回賽道不卡牆
       racer.vx -= outwardSpeed * 1.15 * nx;
       racer.vz -= outwardSpeed * 1.15 * nz;
-      const wallScrape = Math.exp(-2.4 * dt);
+      const wallScrape = Math.exp(-2.2 * dt);
       racer.vx *= wallScrape;
       racer.vz *= wallScrape;
 
-      // 較大力撞到圍欄時冒出金屬火花
       if (outwardSpeed > 7 && racer.wallHitCooldown <= 0 && ctx.localRacer) {
         const dCam = Math.hypot(racer.x - ctx.localRacer.x, racer.z - ctx.localRacer.z);
-        if (dCam < 110) {
+        if (dCam < 115) {
           ctx.effects.spawnWallSparks(racer.x + nx * 1.1, racer.z + nz * 1.1);
           racer.wallHitCooldown = 0.16;
         }
@@ -425,7 +442,7 @@ export function stepRacerPhysics(
     }
   }
 
-  // 更新純量速度、真實移動方向（velYaw）與側滑夾角（slipAngle）
+  // 更新純量速度、真實移動方向（velYaw）與側滑角（slipAngle）
   const newSpeedMag = Math.hypot(racer.vx, racer.vz);
   racer.speed = vFwd >= -0.2 ? newSpeedMag : -newSpeedMag;
   if (newSpeedMag > 1.5 && vFwd > 0) {
@@ -448,12 +465,12 @@ export function stepRacerPhysics(
     racer.wrongWayTimer = Math.max(0, racer.wrongWayTimer - dt * 2.5);
   }
 
-  // 12. 懸吊動態與前輪自動反打
-  const rollTarget = clamp(-racer.slipAngle * 0.18 - racer.smoothSteer * turnRatio * 0.055, -0.12, 0.12);
+  // 12. 車身側傾、仰俯與逼真前輪反打（Counter-Steer）
+  const rollTarget = clamp(-racer.slipAngle * 0.20 - racer.smoothSteer * turnRatio * 0.055, -0.15, 0.15);
   const pitchTarget = racer.isNitro
-    ? 0.07
+    ? 0.072
     : racer.boostTimer > 0
-      ? 0.05
+      ? 0.052
       : input.throttle
         ? 0.025
         : racer.isBraking
@@ -465,19 +482,19 @@ export function stepRacerPhysics(
 
   racer.wheelSpin += racer.speed * dt * 1.85;
   const targetWheelSteer =
-    Math.abs(racer.slipAngle) > 0.08
-      ? clamp(-racer.slipAngle * 0.65 + racer.smoothSteer * 0.28, -0.48, 0.48)
+    Math.abs(racer.slipAngle) > 0.10
+      ? clamp(-racer.slipAngle * 0.78 + racer.smoothSteer * 0.22, -0.56, 0.56)
       : clamp(racer.smoothSteer * 0.42, -0.44, 0.44);
   racer.frontWheelAngle += (targetWheelSteer - racer.frontWheelAngle) * (1 - Math.exp(-14 * dt));
 
-  // 13. 甩尾胎痕、煙霧火花與氮氣尾跡
+  // 13. 濃郁街頭甩尾白煙＋長雙胎痕＋集氣火花＋氮氣尾跡
   if (ctx.localRacer) {
     const distToCam = Math.hypot(racer.x - ctx.localRacer.x, racer.z - ctx.localRacer.z);
-    if (distToCam < 120) {
-      const isSlidingVisually = (racer.isDrifting || Math.abs(racer.slipAngle) > 0.15) && newSpeedMag > 14;
+    if (distToCam < 130) {
+      const isSlidingVisually = (racer.isDrifting || Math.abs(racer.slipAngle) > 0.14) && newSpeedMag > 14;
       if (isSlidingVisually) {
         racer.skidEmitTimer += dt;
-        if (racer.skidEmitTimer >= 0.042) {
+        if (racer.skidEmitTimer >= 0.036) {
           racer.skidEmitTimer = 0;
           const hw = racer.visual.rearTrackHalfWidth;
           const rz = racer.visual.rearAxleZ;
@@ -487,33 +504,43 @@ export function stepRacerPhysics(
             const wz = racer.z - fwdZ * rz + rightZ * (side * hw);
             ctx.effects.spawnSkidMark(wx, wz, racer.velYaw);
 
-            let pColor = 0xe2e8f0;
-            let pScale = 0.88;
-            if (racer.isDrifting && racer.driftCharge >= DRIFT_TIER2_TIME) {
-              pColor = 0xfde047;
-              pScale = 1.2;
-            } else if (racer.isDrifting && racer.driftCharge >= DRIFT_TIER1_TIME) {
-              pColor = 0x38bdf8;
-              pScale = 1.08;
-            }
+            // 濃郁白色輪胎煙霧雲（重現街頭飄移拉煙大片視覺！）
             ctx.effects.spawnParticle(
               wx,
-              0.32,
+              0.38,
               wz,
-              -fwdX * 5.2 + (Math.random() - 0.5) * 3.2,
-              1.9 + Math.random() * 1.5,
-              -fwdZ * 5.2 + (Math.random() - 0.5) * 3.2,
-              pColor,
-              0.24 + Math.random() * 0.12,
-              pScale
+              -fwdX * 3.5 + (Math.random() - 0.5) * 2.8,
+              1.6 + Math.random() * 1.2,
+              -fwdZ * 3.5 + (Math.random() - 0.5) * 2.8,
+              0xf1f5f9,
+              0.42 + Math.random() * 0.18,
+              1.15,
+              true
             );
+
+            // 達一段藍焰／二段金焰時額外噴出明亮集氣火花
+            if (racer.isDrifting && racer.driftCharge >= DRIFT_TIER1_TIME) {
+              const isGold = racer.driftCharge >= DRIFT_TIER2_TIME;
+              ctx.effects.spawnParticle(
+                wx,
+                0.28,
+                wz,
+                -fwdX * 9 + (Math.random() - 0.5) * 4.5,
+                2.6 + Math.random() * 2.2,
+                -fwdZ * 9 + (Math.random() - 0.5) * 4.5,
+                isGold ? 0xfde047 : 0x38bdf8,
+                0.24 + Math.random() * 0.10,
+                isGold ? 0.95 : 0.80,
+                false
+              );
+            }
           }
         }
       }
 
       if (racer.isNitro && newSpeedMag > 10) {
         racer.nitroEmitTimer += dt;
-        if (racer.nitroEmitTimer >= 0.04) {
+        if (racer.nitroEmitTimer >= 0.038) {
           racer.nitroEmitTimer = 0;
           const rz = racer.visual.rearAxleZ + 0.9;
           const nx = racer.x - fwdX * rz + (Math.random() - 0.5) * 0.7;
@@ -527,7 +554,8 @@ export function stepRacerPhysics(
             -fwdZ * 14 + (Math.random() - 0.5) * 2.4,
             Math.random() > 0.45 ? 0xc084fc : 0x38bdf8,
             0.22 + Math.random() * 0.1,
-            0.85
+            0.85,
+            false
           );
         }
       }

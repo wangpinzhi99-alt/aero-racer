@@ -1,75 +1,69 @@
 // ============================================================================
-// 【遊戲設定區】所有手感、甩尾幅度、氮氣與規則都集中在這裡，直接改數字就能調整！
+// 【遊戲設定區】所有手感、街頭甩尾、氮氣與規則都集中在這裡，直接改數字就能調整！
 // ============================================================================
 export const GAME_CONFIG = {
   // 1. 最高車速（標準模式基準）：賽車在主賽道上的最高速度（單位：遊戲距離／秒）
-  //    建議範圍：45 ～ 85（預設 62，穩定好控制）
-  maxSpeed: 62,
+  //    建議範圍：50 ～ 90（預設 66，搭配大型多彎賽道節奏剛剛好）
+  maxSpeed: 66,
 
   // 2. 加速度：按住前進鍵時，車速平滑爬升的快慢（單位：遊戲距離／秒²）
-  //    建議範圍：14 ～ 40（數字越小起步越平緩，越大加速越快）
-  acceleration: 24,
+  //    建議範圍：16 ～ 42（預設 25）
+  acceleration: 25,
 
   // 3. 轉彎速度：一般行駛按左右鍵時的基礎轉向速度（單位：弧度／秒）
-  //    建議範圍：1.2 ～ 2.3（預設 1.68）
-  turnSpeed: 1.68,
+  //    建議範圍：1.3 ～ 2.3（預設 1.72）
+  turnSpeed: 1.72,
 
-  // 4. 路緣／偏離減速：壓到跑道最外側路緣石時的最高速比例
-  //    建議範圍：0.65 ～ 0.90（跑道邊界已有實體圍欄，不會掉出賽道也不會卡死）
-  curbSpeedRatio: 0.80,
+  // 4. 路緣減速：壓到跑道最外側路緣石時的最高速比例
+  //    建議範圍：0.70 ～ 0.92
+  curbSpeedRatio: 0.84,
 
   // 5. 圈數：最快跑完幾圈獲勝
   //    建議範圍：1 ～ 5（預設 3 圈）
   totalLaps: 3,
 
-  // --- 街機向量分離甩尾參數（已縮小甩尾幅度，緊湊好控不外拋！） ---
+  // --- 街頭飄移／鐘擺連甩物理參數（Car Parking / Street Drift 風格） ---
   // 正常行駛側向摩擦力：越高代表移動方向越快對齊車頭（建議範圍：9.0 ～ 16.0）
-  normalLateralGrip: 12.2,
+  normalLateralGrip: 12.0,
 
-  // 甩尾時側向摩擦力比例：已從 0.26 調高至 0.48，縮小橫滑幅度、緊咬彎道內線！
-  // 建議範圍：0.38 ～ 0.62（數字越小越滑，越大越貼地）
-  driftLateralGripRatio: 0.48,
+  // 甩尾時側向摩擦力比例：降為約 28%，車尾大角度帥氣橫滑又能靠彎心推力緊貼彎道（建議範圍：0.22 ～ 0.40）
+  driftLateralGripRatio: 0.28,
 
-  // 甩尾最大夾角（度）：限制車頭與移動方向的最大側滑角（已縮小至 24°，絕不打轉外拋）
-  // 建議範圍：16 ～ 34
-  maxDriftAngleDeg: 24,
+  // 甩尾最大夾角（度）：帥氣 38° 大橫移，搭配陀螺儀防失控輔助絕不打轉（建議範圍：30 ～ 46）
+  maxDriftAngleDeg: 38,
 
-  // 放開甩尾鍵後的抓地力平滑回正時間（秒）：預設 0.25 秒俐落回正
-  driftGripRecoverySec: 0.25,
+  // 陀螺儀穩定力道：夾角逼近上限時自動柔順反打穩住車身（建議範圍：1.4 ～ 3.2）
+  driftGyroStrength: 1.9,
 
-  // 甩尾時車頭向內彎轉向倍率（建議範圍：1.05 ～ 1.30）
-  driftTurnBoost: 1.14,
+  // 放開甩尾鍵後抓地力平滑回正時間（秒）：預設 0.28 秒平順抓回直線
+  driftGripRecoverySec: 0.28,
+
+  // 甩尾時轉向靈敏度倍率：支援左右連續鐘擺換向連甩（建議範圍：1.15 ～ 1.50）
+  driftTurnBoost: 1.34,
 
   // 甩尾出彎小加速（Mini-Turbo）一段藍焰／二段金焰極速倍率
-  driftBoostTier1: 1.15,
-  driftBoostTier2: 1.24,
+  driftBoostTier1: 1.16,
+  driftBoostTier2: 1.26,
 
   // --- 氮氣加速參數（按住 E / N / X 噴射） ---
-  // 氮氣最高車速倍率（建議範圍：1.22 ～ 1.42）
-  nitroSpeedMult: 1.32,
-
-  // 氮氣噴射推力倍率（建議範圍：1.6 ～ 2.6）
-  nitroAccelMult: 2.15,
-
-  // 氮氣消耗速度（每秒 %，建議範圍：20 ～ 45）
-  nitroBurnRate: 30,
-
-  // 甩尾補充氮氣速度（每秒 %，建議範圍：15 ～ 35）
-  nitroDriftChargeRate: 24,
+  nitroSpeedMult: 1.34,
+  nitroAccelMult: 2.20,
+  nitroBurnRate: 28,
+  nitroDriftChargeRate: 26,
 
   // --- 煞車、滑行與預設電腦數 ---
-  brakeForce: 58,
-  coastDrag: 0.95,
+  brakeForce: 60,
+  coastDrag: 0.92,
   defaultAiCount: 12
 };
 
-// 賽道尺寸與實體圍欄常數
-export const TRACK_HALF_WIDTH = 16.5;       // 主柏油賽道半寬（總寬 33 單位，可並排 6～7 台賽車）
-export const FENCE_HALF_WIDTH = 18.2;       // 跑道邊界實體護欄＋圍欄位置
-export const CAR_COLLISION_MARGIN = 1.45;   // 賽車半寬緩衝，確保車身貼到圍欄不穿牆
-export const TRACK_SAMPLES_COUNT = 440;
-export const NUM_CHECKPOINTS = 8;
+// 大型多彎賽道幾何與實體圍欄常數
+export const TRACK_HALF_WIDTH = 17.5;       // 主柏油賽道半寬（總寬 35 單位，更寬敞更好橫移連甩！）
+export const FENCE_HALF_WIDTH = 19.2;       // 跑道邊界實體護欄＋圍欄位置
+export const CAR_COLLISION_MARGIN = 1.45;   // 賽車半寬緩衝
+export const TRACK_SAMPLES_COUNT = 720;     // 高解析度取樣（支援 4500 單位超大地圖絲滑彎道）
+export const NUM_CHECKPOINTS = 12;          // 12 個依序檢查點（大型多彎賽道精準防抄近路）
 export const DISPLAY_KMH_FACTOR = 3.2;
 
-export const DRIFT_TIER1_TIME = 0.55;       // 甩尾 0.55 秒 → 藍焰一段加速
-export const DRIFT_TIER2_TIME = 1.25;       // 甩尾 1.25 秒 → 金焰二段超級加速
+export const DRIFT_TIER1_TIME = 0.55;
+export const DRIFT_TIER2_TIME = 1.30;

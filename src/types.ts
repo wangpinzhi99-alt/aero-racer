@@ -3,7 +3,7 @@ import * as THREE from "three";
 export type DifficultyId = "easy" | "normal" | "hard";
 export type SpeedPresetId = "chill" | "standard" | "fast";
 export type VehicleId = "formula" | "supercar" | "rally" | "proto";
-export type MapId = "silver" | "coastal" | "alpine";
+export type MapId = "silver" | "coastal" | "alpine" | "neoncity" | "canyon" | "skyring";
 export type GameMode = "ai" | "mp";
 export type RaceState = "menu" | "countdown" | "racing" | "finished";
 export type RacerType = "local" | "ai" | "remote";
@@ -18,10 +18,10 @@ export interface PaintTheme {
 }
 
 export interface VehicleStatsDisplay {
-  speed: number;    // 0-100
-  accel: number;    // 0-100
-  handling: number; // 0-100
-  drift: number;    // 0-100
+  speed: number;
+  accel: number;
+  handling: number;
+  drift: number;
 }
 
 export interface VehicleDef {
@@ -55,7 +55,7 @@ export interface MapDef {
   curbA: string;
   curbB: string;
   pillarColor: number;
-  sceneryTheme: "tech" | "coastal" | "alpine";
+  sceneryTheme: "tech" | "coastal" | "alpine" | "neon" | "canyon" | "sky";
   points: [number, number][];
 }
 
@@ -119,7 +119,7 @@ export interface Racer {
   z: number;
   lastCheckedX: number;
   lastCheckedZ: number;
-  // 向量分離核心：車頭朝向（Heading）vs 真實移動速度向量（Velocity）
+  // 向量分離核心：Heading（yaw）vs Velocity（vx, vz / velYaw）
   yaw: number;
   vx: number;
   vz: number;
@@ -132,7 +132,7 @@ export interface Racer {
   wheelSpin: number;
   frontWheelAngle: number;
   isBraking: boolean;
-  // 甩尾與抓地力恢復狀態
+  // 街頭甩尾狀態與回正計時
   isDrifting: boolean;
   driftDir: number;
   driftCharge: number;
@@ -144,7 +144,6 @@ export interface Racer {
   nitro: number;
   isNitro: boolean;
   nitroEmitTimer: number;
-  // 圍欄擦撞反饋
   wallHitCooldown: number;
   onCurb: boolean;
   wrongWayTimer: number;
@@ -164,7 +163,7 @@ export interface Racer {
   aiBaseLane: number;
   aiLaneFreq: number;
   aiLaneTimer: number;
-  // 多人遠端同步目標
+  // 多人遠端同步
   netTargetX: number;
   netTargetZ: number;
   netTargetYaw: number;

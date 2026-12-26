@@ -250,6 +250,24 @@ function loadMap(mapId: MapId): void {
   scene.add(currentTrack.worldGroup);
   scene.background = new THREE.Color(mapDef.skyColor);
   scene.fog = new THREE.Fog(mapDef.skyColor, mapDef.fogNear, mapDef.fogFar);
+
+  if (mapDef.sceneryTheme === "neon") {
+    hemiLight.intensity = 0.78;
+    sunLight.intensity = 0.85;
+    rimLight.color.setHex(0xf43f5e);
+    rimLight.intensity = 0.55;
+  } else if (mapDef.sceneryTheme === "canyon") {
+    hemiLight.intensity = 0.95;
+    sunLight.intensity = 1.2;
+    rimLight.color.setHex(0xfdba74);
+    rimLight.intensity = 0.45;
+  } else {
+    hemiLight.intensity = 1.0;
+    sunLight.intensity = 1.15;
+    rimLight.color.setHex(0x93c5fd);
+    rimLight.intensity = 0.42;
+  }
+
   topbarMapNameEl.textContent = mapDef.name;
   summaryMapNameEl.textContent = mapDef.name;
 }
@@ -479,9 +497,11 @@ function snapCameraToLocalRacer(): void {
 function updateFollowCamera(dt: number, steerHint: number): void {
   if (!localRacer) return;
 
+  // 鏡頭以 82% 真實移動向量 velYaw ＋ 18% 車頭朝向 yaw 追隨，
+  // 鐘擺甩尾時能完整欣賞 30°～38° 帥氣橫移車身＋滾滾白煙，同時視線穩穩對準前方彎道！
   const targetCamYaw =
-    localRacer.speed > 6 ? lerpAngle(localRacer.velYaw, localRacer.yaw, 0.32) : localRacer.yaw;
-  camYawSmooth = lerpAngle(camYawSmooth, targetCamYaw, 1 - Math.exp(-6.2 * dt));
+    localRacer.speed > 6 ? lerpAngle(localRacer.velYaw, localRacer.yaw, 0.18) : localRacer.yaw;
+  camYawSmooth = lerpAngle(camYawSmooth, targetCamYaw, 1 - Math.exp(-5.4 * dt));
 
   const fwdX = -Math.sin(camYawSmooth);
   const fwdZ = -Math.cos(camYawSmooth);
@@ -799,18 +819,19 @@ function updateHud(): void {
     driftStatusBadgeEl.textContent = localRacer.boostTier >= 2 ? "金焰衝刺！" : "藍焰加速！";
     driftStatusBadgeEl.className = "badge-boost";
   } else if (localRacer.isDrifting) {
+    const angleDeg = Math.round((Math.abs(localRacer.slipAngle) * 180) / Math.PI);
     driftBarFillEl.style.width = `${clamp((localRacer.driftCharge / DRIFT_TIER2_TIME) * 100, 0, 100).toFixed(0)}%`;
     if (localRacer.driftCharge >= DRIFT_TIER2_TIME) {
       driftBarFillEl.style.background = "#fde047";
-      driftStatusBadgeEl.textContent = "二段金焰就緒";
+      driftStatusBadgeEl.textContent = `${angleDeg}° 金焰就緒！`;
       driftStatusBadgeEl.className = "badge-tier2";
     } else if (localRacer.driftCharge >= DRIFT_TIER1_TIME) {
       driftBarFillEl.style.background = "#38bdf8";
-      driftStatusBadgeEl.textContent = "一段藍焰就緒";
+      driftStatusBadgeEl.textContent = `${angleDeg}° 藍焰就緒！`;
       driftStatusBadgeEl.className = "badge-tier1";
     } else {
       driftBarFillEl.style.background = "#e2e8f0";
-      driftStatusBadgeEl.textContent = "甩尾蓄力中";
+      driftStatusBadgeEl.textContent = angleDeg >= 8 ? `${angleDeg}° 甩尾中` : "甩尾蓄力中";
       driftStatusBadgeEl.className = "badge-muted";
     }
   } else {

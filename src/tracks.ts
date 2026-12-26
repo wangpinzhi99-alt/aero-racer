@@ -40,7 +40,6 @@ function buildRibbonGeometry(
 
     if (i < count) {
       const base = i * 2;
-      // 逆時針頂面朝上（+Y）
       indices.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     }
   }
@@ -98,10 +97,17 @@ function addMapScenery(
   const snowMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.65, metalness: 0.08 });
   const iceRockMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.55, metalness: 0.2 });
   const solarMat = new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.25, metalness: 0.65 });
+  const neonTowerMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.55 });
+  const neonPinkMat = new THREE.MeshBasicMaterial({ color: 0xf43f5e });
+  const neonCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+  const mesaBaseMat = new THREE.MeshStandardMaterial({ color: 0xc26a3d, roughness: 0.85, metalness: 0.05 });
+  const mesaTopMat = new THREE.MeshStandardMaterial({ color: 0xe69f68, roughness: 0.8, metalness: 0.05 });
+  const skyRingMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.25, metalness: 0.45 });
+  const skyGoldMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 
-  const minClearance = FENCE_HALF_WIDTH + 34;
+  const minClearance = FENCE_HALF_WIDTH + 38;
   function isFarFromTrack(x: number, z: number): boolean {
-    for (let i = 0; i < samples.length; i += 4) {
+    for (let i = 0; i < samples.length; i += 5) {
       const p = samples[i].pos;
       if (Math.hypot(x - p.x, z - p.z) < minClearance) return false;
     }
@@ -110,32 +116,42 @@ function addMapScenery(
 
   const cx = (bounds.minX + bounds.maxX) / 2;
   const cz = (bounds.minZ + bounds.maxZ) / 2;
+  const wSpan = bounds.maxX - bounds.minX;
+  const zSpan = bounds.maxZ - bounds.minZ;
+
+  // 在大型賽道內外均勻撒 26 個候選風景點（自動跳過距離賽道過近的點）
   const candidates: [number, number][] = [
     [cx, cz],
-    [cx + 60, cz - 75],
-    [cx - 65, cz + 70],
-    [bounds.minX - 95, bounds.minZ - 75],
-    [bounds.maxX + 95, bounds.minZ - 75],
-    [bounds.minX - 95, bounds.maxZ + 75],
-    [bounds.maxX + 95, bounds.maxZ + 75],
-    [cx, bounds.minZ - 115],
-    [cx, bounds.maxZ + 115],
-    [bounds.minX - 115, cz],
-    [bounds.maxX + 115, cz],
-    [bounds.minX - 100, cz - 140],
-    [bounds.maxX + 100, cz - 140],
-    [bounds.minX - 100, cz + 140],
-    [bounds.maxX + 100, cz + 140],
-    [cx + 150, bounds.minZ - 105],
-    [cx - 150, bounds.maxZ + 105]
+    [cx + wSpan * 0.18, cz - zSpan * 0.18],
+    [cx - wSpan * 0.18, cz + zSpan * 0.18],
+    [cx + wSpan * 0.22, cz + zSpan * 0.15],
+    [cx - wSpan * 0.22, cz - zSpan * 0.15],
+    [bounds.minX - 110, bounds.minZ - 95],
+    [bounds.maxX + 110, bounds.minZ - 95],
+    [bounds.minX - 110, bounds.maxZ + 95],
+    [bounds.maxX + 110, bounds.maxZ + 95],
+    [cx, bounds.minZ - 125],
+    [cx, bounds.maxZ + 125],
+    [bounds.minX - 125, cz],
+    [bounds.maxX + 125, cz],
+    [bounds.minX - 115, cz - zSpan * 0.28],
+    [bounds.maxX + 115, cz - zSpan * 0.28],
+    [bounds.minX - 115, cz + zSpan * 0.28],
+    [bounds.maxX + 115, cz + zSpan * 0.28],
+    [cx - wSpan * 0.28, bounds.minZ - 115],
+    [cx + wSpan * 0.28, bounds.minZ - 115],
+    [cx - wSpan * 0.28, bounds.maxZ + 115],
+    [cx + wSpan * 0.28, bounds.maxZ + 115],
+    [bounds.minX - 140, cz + 40],
+    [bounds.maxX + 140, cz - 40]
   ];
 
   candidates.forEach(([x, z], idx) => {
     if (!isFarFromTrack(x, z)) return;
 
     if (mapDef.sceneryTheme === "alpine") {
-      const h = 75 + (idx % 4) * 28;
-      const r = 42 + (idx % 3) * 14;
+      const h = 85 + (idx % 4) * 32;
+      const r = 48 + (idx % 3) * 16;
       const peakGroup = new THREE.Group();
       peakGroup.position.set(x, -24, z);
 
@@ -152,25 +168,78 @@ function addMapScenery(
       const towerGroup = new THREE.Group();
       towerGroup.position.set(x, -24, z);
 
-      const h = 48 + (idx % 4) * 16;
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(16, 20, 14, 10), bldgWhiteMat);
+      const h = 52 + (idx % 4) * 18;
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(18, 22, 14, 10), bldgWhiteMat);
       base.position.y = 7;
       towerGroup.add(base);
 
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 5.2, h, 10), bldgWhiteMat);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 5.4, h, 10), bldgWhiteMat);
       mast.position.y = h / 2 + 8;
       towerGroup.add(mast);
 
-      const panel = new THREE.Mesh(new THREE.BoxGeometry(28, 1.2, 16), solarMat);
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(32, 1.2, 18), solarMat);
       panel.position.y = h + 10;
       panel.rotation.x = 0.35;
       panel.rotation.y = idx * 0.9;
       towerGroup.add(panel);
 
       group.add(towerGroup);
+    } else if (mapDef.sceneryTheme === "neon") {
+      // 霓虹都會摩天大樓（夜景高對比科技感！）
+      const w = 36 + (idx % 3) * 10;
+      const h = 88 + (idx % 5) * 28;
+      const tGroup = new THREE.Group();
+      tGroup.position.set(x, -24, z);
+
+      const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), neonTowerMat);
+      body.position.y = h / 2;
+      tGroup.add(body);
+
+      const stripMat = idx % 2 === 0 ? neonCyanMat : neonPinkMat;
+      const crown = new THREE.Mesh(new THREE.BoxGeometry(w + 1.4, 3.2, w + 1.4), stripMat);
+      crown.position.y = h - 5;
+      tGroup.add(crown);
+
+      const midBand = new THREE.Mesh(new THREE.BoxGeometry(w + 1.0, 2.2, w + 1.0), idx % 2 === 0 ? neonPinkMat : neonCyanMat);
+      midBand.position.y = h * 0.52;
+      tGroup.add(midBand);
+
+      group.add(tGroup);
+    } else if (mapDef.sceneryTheme === "canyon") {
+      // 紅岩峽谷平頂方山（Mesa）
+      const h = 55 + (idx % 4) * 24;
+      const rTop = 26 + (idx % 3) * 10;
+      const mGroup = new THREE.Group();
+      mGroup.position.set(x, -24, z);
+
+      const mesa = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rTop * 1.65, h, 7), mesaBaseMat);
+      mesa.position.y = h / 2;
+      mGroup.add(mesa);
+
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(rTop * 0.96, rTop * 1.04, 6, 7), mesaTopMat);
+      cap.position.y = h + 2;
+      mGroup.add(cap);
+
+      group.add(mGroup);
+    } else if (mapDef.sceneryTheme === "sky") {
+      // 雲端巨塔＋懸浮科技光環
+      const h = 76 + (idx % 4) * 26;
+      const sGroup = new THREE.Group();
+      sGroup.position.set(x, -24, z);
+
+      const tower = new THREE.Mesh(new THREE.CylinderGeometry(10, 16, h, 10), skyRingMat);
+      tower.position.y = h / 2;
+      sGroup.add(tower);
+
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(22, 1.8, 8, 20), skyGoldMat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.y = h * 0.78;
+      sGroup.add(ring);
+
+      group.add(sGroup);
     } else {
-      const w = 32 + (idx % 3) * 8;
-      const h = 62 + (idx % 4) * 18;
+      const w = 34 + (idx % 3) * 10;
+      const h = 68 + (idx % 4) * 22;
       const bGroup = new THREE.Group();
       bGroup.position.set(x, -24, z);
 
@@ -193,8 +262,8 @@ function addMapScenery(
         dome.position.y = h + w * 0.16;
         bGroup.add(dome);
       } else {
-        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.4, 22, 8), bldgSilverMat);
-        spire.position.y = h + 11;
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.4, 24, 8), bldgSilverMat);
+        spire.position.y = h + 12;
         bGroup.add(spire);
       }
 
@@ -228,8 +297,8 @@ export function buildTrackData(mapDef: MapDef): TrackData {
   }
 
   for (let i = 0; i < TRACK_SAMPLES_COUNT; i++) {
-    const prev = samples[(i - 2 + TRACK_SAMPLES_COUNT) % TRACK_SAMPLES_COUNT];
-    const next = samples[(i + 2) % TRACK_SAMPLES_COUNT];
+    const prev = samples[(i - 3 + TRACK_SAMPLES_COUNT) % TRACK_SAMPLES_COUNT];
+    const next = samples[(i + 3) % TRACK_SAMPLES_COUNT];
     samples[i].turnAngle = Math.acos(clamp(prev.tangent.dot(next.tangent), -1, 1));
   }
 
@@ -244,9 +313,9 @@ export function buildTrackData(mapDef: MapDef): TrackData {
 
   const bounds = { minX, maxX, minZ, maxZ };
 
-  // 1. 下方科技測試場／海面／雪原底面
+  // 1. 下方超大地表平面（4800 x 4800 支援 4.5km 旗艦地圖）
   const groundMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(2800, 2800),
+    new THREE.PlaneGeometry(4800, 4800),
     new THREE.MeshStandardMaterial({
       map: createGroundGridTexture(mapDef),
       roughness: mapDef.sceneryTheme === "coastal" ? 0.35 : 0.82,
@@ -257,20 +326,20 @@ export function buildTrackData(mapDef: MapDef): TrackData {
   groundMesh.position.set((minX + maxX) / 2, -24, (minZ + maxZ) / 2);
   worldGroup.add(groundMesh);
 
-  // 2. 主賽道柏油路面（寬 33 單位）
+  // 2. 主柏油路面（總寬 35 單位）
   const roadMesh = new THREE.Mesh(
     buildRibbonGeometry(samples, -TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.02),
     new THREE.MeshStandardMaterial({
-      map: createRoadTexture(mapDef),
+      map: createRoadTexture(mapDef, length),
       roughness: 0.5,
       metalness: 0.22
     })
   );
   worldGroup.add(roadMesh);
 
-  // 3. 兩側賽車紅白／藍白路緣石（Curbs，緊貼跑道邊界到實體護欄之間）
+  // 3. 兩側路緣石（Curbs）
   const curbMat = new THREE.MeshStandardMaterial({
-    map: createCurbTexture(mapDef),
+    map: createCurbTexture(mapDef, length),
     roughness: 0.45,
     metalness: 0.18
   });
@@ -279,10 +348,9 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     new THREE.Mesh(buildRibbonGeometry(samples, TRACK_HALF_WIDTH, FENCE_HALF_WIDTH, 0.05), curbMat)
   );
 
-  // 4. 【跑道邊界實體護欄＋科技防飛圍欄】
-  //    4a. 高架橋外緣厚底板側壁
+  // 4. 跑道邊界實體護欄＋科技圍欄
   const deckSideMat = new THREE.MeshStandardMaterial({
-    color: 0x94a3b8,
+    color: mapDef.sceneryTheme === "neon" ? 0x1e293b : 0x94a3b8,
     roughness: 0.4,
     metalness: 0.5,
     side: THREE.DoubleSide
@@ -292,15 +360,14 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     new THREE.Mesh(buildTexturedWallGeometry(samples, FENCE_HALF_WIDTH + 0.9, -3.4, 0.05), deckSideMat)
   );
 
-  //    4b. 實體防撞護欄（高 1.45 單位，內外雙側＋頂蓋封頂，視覺厚實清晰！）
   const barrierMat = new THREE.MeshStandardMaterial({
-    map: createBarrierWallTexture(mapDef),
+    map: createBarrierWallTexture(mapDef, length),
     roughness: 0.35,
     metalness: 0.35,
     side: THREE.DoubleSide
   });
   const barrierTopMat = new THREE.MeshStandardMaterial({
-    color: 0xf1f5f9,
+    color: mapDef.sceneryTheme === "neon" ? 0x475569 : 0xf1f5f9,
     roughness: 0.35,
     metalness: 0.4
   });
@@ -311,7 +378,6 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     const leftX = Math.min(innerEdge, outerEdge);
     const rightX = Math.max(innerEdge, outerEdge);
 
-    // 護欄內壁、外壁與頂面
     worldGroup.add(
       new THREE.Mesh(buildTexturedWallGeometry(samples, innerEdge, 0.02, 1.48), barrierMat),
       new THREE.Mesh(buildTexturedWallGeometry(samples, outerEdge, 0.02, 1.48), barrierMat),
@@ -319,9 +385,8 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     );
   }
 
-  //    4c. 護欄上方半透明賽道科技圍欄網（高 1.48 ～ 3.85 單位）
   const catchFenceMat = new THREE.MeshBasicMaterial({
-    map: createCatchFenceTexture(mapDef),
+    map: createCatchFenceTexture(mapDef, length),
     transparent: true,
     opacity: 0.92,
     side: THREE.DoubleSide,
@@ -332,10 +397,10 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     new THREE.Mesh(buildTexturedWallGeometry(samples, FENCE_HALF_WIDTH + 0.2, 1.48, 3.85), catchFenceMat)
   );
 
-  //    4d. 急彎處安裝醒目方向指示牌（>>>）在圍欄上方，提早預告急彎方向！
+  // 急彎方向警示牌（>>>）
   const chevronMat = new THREE.MeshBasicMaterial({ map: createChevronSignTexture(), side: THREE.DoubleSide });
-  const chevronGeo = new THREE.PlaneGeometry(5.6, 2.4);
-  for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 8) {
+  const chevronGeo = new THREE.PlaneGeometry(5.8, 2.4);
+  for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 10) {
     const s = samples[i];
     if (s.turnAngle > 0.145) {
       const yaw = Math.atan2(-s.tangent.x, -s.tangent.z);
@@ -355,7 +420,7 @@ export function buildTrackData(mapDef: MapDef): TrackData {
   const beamGeo = new THREE.BoxGeometry(FENCE_HALF_WIDTH * 2.05, 2.2, 4.0);
   const beamMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.45 });
 
-  for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 22) {
+  for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 24) {
     const s = samples[i];
     const yaw = Math.atan2(-s.tangent.x, -s.tangent.z);
 
@@ -373,7 +438,7 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     }
   }
 
-  // 6. 起終點方格線＋起終點龍門架
+  // 6. 起終點方格線＋龍門架
   const cp0 = checkpoints[0];
   const startYaw = Math.atan2(-cp0.tangent.x, -cp0.tangent.z);
 
@@ -421,7 +486,7 @@ export function buildTrackData(mapDef: MapDef): TrackData {
 
   worldGroup.add(gantry);
 
-  // 7. 檢查點光門柱（1..7）
+  // 7. 12 個檢查點光門柱
   const cpPylonMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.4 });
   for (let i = 1; i < checkpoints.length; i++) {
     const cp = checkpoints[i];
@@ -451,7 +516,6 @@ export function buildTrackData(mapDef: MapDef): TrackData {
     worldGroup.add(gate);
   }
 
-  // 8. 地圖周邊風景
   addMapScenery(worldGroup, mapDef, samples, bounds);
 
   return {

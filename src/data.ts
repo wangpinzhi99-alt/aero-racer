@@ -12,7 +12,6 @@ export const SPEED_PRESETS: Record<SpeedPresetId, { label: string; speedMult: nu
   fast:     { label: "高速刺激", speedMult: 1.24, accelMult: 1.20 }
 };
 
-// 玩家車庫可自由切換的 6 款高質感賽車烤漆
 export const PLAYER_PAINTS: PaintTheme[] = [
   { id: "azure",   name: "科技藍", body: 0xf8fafc, accent: 0x0284c7, glow: 0x38bdf8, css: "#38bdf8" },
   { id: "crimson", name: "競速紅", body: 0xf8fafc, accent: 0xdc2626, glow: 0xf87171, css: "#f87171" },
@@ -22,7 +21,6 @@ export const PLAYER_PAINTS: PaintTheme[] = [
   { id: "gold",    name: "冠軍金", body: 0x0f172a, accent: 0xd97706, glow: 0xfbbf24, css: "#fbbf24" }
 ];
 
-// 12 台電腦專屬鮮明配色與車手代號
 export const AI_PAINTS: PaintTheme[] = [
   { id: "ai1",  name: "赤焰", body: 0xf8fafc, accent: 0xea580c, glow: 0xfb923c, css: "#fb923c" },
   { id: "ai2",  name: "翠影", body: 0xf1f5f9, accent: 0x059669, glow: 0x34d399, css: "#34d399" },
@@ -56,60 +54,63 @@ export const VEHICLE_DEFS: VehicleDef[] = [
     turnMult: 1.02,
     driftChargeMult: 1.02,
     curbBonus: 0.00,
-    stats: { speed: 84, accel: 86, handling: 88, drift: 85 }
+    stats: { speed: 84, accel: 86, handling: 88, drift: 86 }
   },
   {
     id: "supercar",
     name: "疾風超跑",
     enName: "VECTOR GT-R",
-    tag: "靈活甩尾王者",
-    desc: "低重心寬體 GT 超跑，過彎最銳利、甩尾集氣最快、出彎最爽快。",
-    speedMult: 0.98,
+    tag: "街頭甩尾王者",
+    desc: "低重心寬體 GT 超跑，鐘擺連甩最順、集氣最快、出彎最猛。",
+    speedMult: 0.99,
     accelMult: 1.08,
     turnMult: 1.12,
-    driftChargeMult: 1.24,
+    driftChargeMult: 1.25,
     curbBonus: 0.00,
-    stats: { speed: 80, accel: 92, handling: 96, drift: 98 }
+    stats: { speed: 82, accel: 92, handling: 96, drift: 99 }
   },
   {
     id: "rally",
     name: "雷霆拉力車",
     enName: "TITAN RALLY-S",
-    tag: "穩定貼地型",
-    desc: "寬輪拱科技拉力賽車，壓路緣石不降速，路線穩健容錯最高。",
+    tag: "全能貼地型",
+    desc: "寬輪拱科技拉力賽車，壓路緣石不降速，連彎穩定容錯高。",
     speedMult: 0.96,
-    accelMult: 1.00,
-    turnMult: 1.00,
-    driftChargeMult: 1.10,
+    accelMult: 1.01,
+    turnMult: 1.02,
+    driftChargeMult: 1.12,
     curbBonus: 0.14,
-    stats: { speed: 78, accel: 84, handling: 90, drift: 90 }
+    stats: { speed: 78, accel: 86, handling: 92, drift: 92 }
   },
   {
     id: "proto",
     name: "星穹原型車",
     enName: "NOVA LMP-1",
     tag: "極速耐力超跑",
-    desc: "長尾低風阻原型賽車＋鯊魚背鰭，直道極速與氮氣後勁最強。",
+    desc: "長尾低風阻原型超跑＋鯊魚背鰭，長直道極速與氮氣後勁最強。",
     speedMult: 1.07,
-    accelMult: 0.95,
-    turnMult: 0.95,
+    accelMult: 0.96,
+    turnMult: 0.96,
     driftChargeMult: 0.96,
     curbBonus: 0.00,
-    stats: { speed: 98, accel: 80, handling: 78, drift: 80 }
+    stats: { speed: 98, accel: 82, handling: 80, drift: 82 }
   }
 ];
 
+// ============================================================================
+// 6 張大型多彎賽道（全長 2,700 ～ 4,565 單位，均經數學曲率與間距驗證）
+// ============================================================================
 export const MAP_DEFS: MapDef[] = [
   {
     id: "silver",
     name: "白銀高空測試場",
-    enName: "SILVER AERO CIRCUIT",
-    tag: "平衡綜合賽道",
+    enName: "SILVER AERO GP",
+    tag: "大型綜合 GP · 3.1km",
     difficultyStars: 2,
-    desc: "明亮白銀科技高架賽道，配全段護欄圍網，含長直道、高速大彎與終段急彎。",
+    desc: "明亮白銀科技高架大賽道，集結長直道、高速大彎、中段 S 彎與連續甩尾回頭彎。",
     skyColor: 0xdceaf7,
-    fogNear: 260,
-    fogFar: 980,
+    fogNear: 320,
+    fogFar: 1320,
     groundBg: "#d5e3f0",
     groundGrid: "rgba(148, 163, 184, 0.45)",
     roadBg: "#273344",
@@ -119,22 +120,23 @@ export const MAP_DEFS: MapDef[] = [
     pillarColor: 0xcbd5e1,
     sceneryTheme: "tech",
     points: [
-      [0, 30], [0, -135], [75, -270], [235, -295], [370, -195],
-      [380, -35], [295, 75], [345, 215], [240, 325], [110, 290],
-      [20, 215], [0, 130]
+      [0, 40], [0, -180], [100, -355], [295, -395], [485, -285],
+      [535, -90], [435, 60], [555, 230], [525, 435], [335, 545],
+      [165, 470], [65, 365], [-95, 455], [-245, 375], [-195, 240],
+      [-60, 215], [0, 165]
     ]
   },
   {
     id: "coastal",
-    name: "海岸太陽能環道",
-    enName: "COASTAL SOLAR RING",
-    tag: "高速大彎（新手首選）",
+    name: "海岸太陽能大環道",
+    enName: "COASTAL SOLAR GRAND",
+    tag: "高速大彎連甩 · 2.9km",
     difficultyStars: 1,
-    desc: "海上陽光白銀環道，全是流暢大弧度高速彎，最適合爽噴氮氣與長彎甩尾。",
+    desc: "陽光碧海高架環道，寬廣流暢的大弧度高速彎道，最適合長距離拉煙甩尾與爽噴氮氣。",
     skyColor: 0xcbeeff,
-    fogNear: 280,
-    fogFar: 1050,
-    groundBg: "#3299bf",
+    fogNear: 340,
+    fogFar: 1380,
+    groundBg: "#2e96bc",
     groundGrid: "rgba(224, 247, 255, 0.28)",
     roadBg: "#223342",
     roadEdge: "#2dd4bf",
@@ -143,20 +145,21 @@ export const MAP_DEFS: MapDef[] = [
     pillarColor: 0xe2e8f0,
     sceneryTheme: "coastal",
     points: [
-      [0, 30], [0, -155], [105, -290], [290, -295], [420, -170],
-      [435, 10], [365, 195], [220, 315], [60, 280], [0, 150]
+      [0, 40], [0, -210], [125, -400], [345, -450], [565, -345],
+      [680, -145], [635, 75], [515, 195], [605, 375], [485, 555],
+      [270, 600], [90, 500], [15, 345], [0, 175]
     ]
   },
   {
     id: "alpine",
-    name: "雪峰極光高架道",
-    enName: "ALPINE TECH SUMMIT",
-    tag: "逆時針技術挑戰",
-    difficultyStars: 3,
-    desc: "純白雪山高原高架橋，向左起彎搭配連續 S 彎與技術髮夾彎，考驗精準甩尾。",
+    name: "雪峰極光髮夾道",
+    enName: "ALPINE TOUGE SUMMIT",
+    tag: "逆時針雪山彎道 · 2.7km",
+    difficultyStars: 2,
+    desc: "純白雪山高原高架山道，向左起彎搭配連續髮夾彎與高速雪峰長彎。",
     skyColor: 0xe6effa,
-    fogNear: 250,
-    fogFar: 940,
+    fogNear: 300,
+    fogFar: 1280,
     groundBg: "#e8eff7",
     groundGrid: "rgba(125, 160, 200, 0.35)",
     roadBg: "#252e42",
@@ -166,9 +169,85 @@ export const MAP_DEFS: MapDef[] = [
     pillarColor: 0xb8c7da,
     sceneryTheme: "alpine",
     points: [
-      [0, 30], [0, -145], [-95, -270], [-255, -255], [-335, -125],
-      [-250, 5], [-335, 145], [-265, 290], [-120, 320], [-20, 230],
-      [0, 135]
+      [0, 40], [0, -190], [-120, -365], [-330, -405], [-525, -290],
+      [-580, -85], [-470, 75], [-595, 255], [-565, 465], [-365, 575],
+      [-185, 495], [-165, 345], [-60, 245], [0, 170]
+    ]
+  },
+  {
+    id: "neoncity",
+    name: "霓虹都會高速環線",
+    enName: "NEON METRO EXPRESS",
+    tag: "夜景街頭飄移 · 3.1km",
+    difficultyStars: 3,
+    desc: "未來都會高架夜景高速環線！摩天霓虹大樓環繞，專為街頭大角度鐘擺甩尾設計。",
+    skyColor: 0x101c34,
+    fogNear: 290,
+    fogFar: 1250,
+    groundBg: "#0b1324",
+    groundGrid: "rgba(56, 189, 248, 0.25)",
+    roadBg: "#1a2234",
+    roadEdge: "#f43f5e",
+    curbA: "#38bdf8",
+    curbB: "#0f172a",
+    pillarColor: 0x334155,
+    sceneryTheme: "neon",
+    points: [
+      [0, 40], [0, -215], [135, -400], [350, -415], [535, -295],
+      [575, -100], [725, 35], [740, 245], [595, 405], [425, 375],
+      [335, 535], [135, 590], [-65, 505], [-155, 360], [-55, 235],
+      [0, 165]
+    ]
+  },
+  {
+    id: "canyon",
+    name: "紅岩日落峽谷道",
+    enName: "SUNSET CANYON DRIFT",
+    tag: "連續鐘擺 S 彎 · 3.3km",
+    difficultyStars: 3,
+    desc: "金色日落峽谷高架公路，一路連續左右鐘擺 S 彎，考驗不間斷甩尾反打技巧！",
+    skyColor: 0xf7dec2,
+    fogNear: 330,
+    fogFar: 1350,
+    groundBg: "#d89c6a",
+    groundGrid: "rgba(154, 78, 36, 0.30)",
+    roadBg: "#2c292b",
+    roadEdge: "#fb923c",
+    curbA: "#ffffff",
+    curbB: "#ea580c",
+    pillarColor: 0xc29876,
+    sceneryTheme: "canyon",
+    points: [
+      [0, 40], [0, -195], [125, -360], [310, -345], [450, -480],
+      [645, -450], [720, -260], [615, -100], [715, 90], [620, 300],
+      [445, 295], [355, 475], [165, 560], [-45, 490], [-145, 350],
+      [-45, 235], [0, 165]
+    ]
+  },
+  {
+    id: "skyring",
+    name: "雲端超長耐久環道",
+    enName: "SKYLINE MEGA CIRCUIT",
+    tag: "旗艦超大地圖 · 4.5km",
+    difficultyStars: 3,
+    desc: "本作最大、彎道最多的旗艦長距離賽道！包含超長氮氣直道、中場雙迴旋彎與連續技術 S 彎。",
+    skyColor: 0xd6ecff,
+    fogNear: 360,
+    fogFar: 1480,
+    groundBg: "#c6dff5",
+    groundGrid: "rgba(56, 189, 248, 0.32)",
+    roadBg: "#233044",
+    roadEdge: "#fde047",
+    curbA: "#ffffff",
+    curbB: "#0284c7",
+    pillarColor: 0xe2e8f0,
+    sceneryTheme: "sky",
+    points: [
+      [0, 40], [0, -235], [130, -435], [360, -495], [585, -405],
+      [755, -240], [805, -35], [685, 115], [810, 300], [720, 515],
+      [515, 635], [310, 585], [245, 420], [385, 285], [305, 145],
+      [165, 225], [140, 435], [-45, 565], [-235, 495], [-245, 325],
+      [-95, 250], [0, 175]
     ]
   }
 ];

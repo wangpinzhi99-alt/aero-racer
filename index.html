@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>天際賽車 V3 — 3D 未來科技甩尾賽車</title>
+  <title>天際賽車 V4 — 3D 向量甩尾＆氮氣加速賽車</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Crect x='20' y='10' width='24' height='44' rx='8' fill='%2338bdf8'/%3E%3Crect x='13' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='13' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='25' y='22' width='14' height='16' rx='4' fill='%230f172a'/%3E%3C/svg%3E" />
   <style>
     * {
@@ -195,6 +195,48 @@
       height: 100%;
       background: #94a3b8;
       border-radius: 999px;
+    }
+
+    /* 氮氣加速槽 */
+    #nitro-meter-wrap {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      text-align: left;
+    }
+
+    #nitro-meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #e9d5ff;
+      margin-bottom: 5px;
+    }
+
+    #nitro-status-badge {
+      color: #c084fc;
+    }
+
+    #nitro-status-badge.active {
+      color: #fde047;
+    }
+
+    #nitro-bar-track {
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #nitro-bar-fill {
+      width: 60%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #c084fc 100%);
+      border-radius: 999px;
+      transition: width 0.05s linear;
     }
 
     #hud-banners {
@@ -461,6 +503,12 @@
       background: #fde047;
       color: #0b1426;
       box-shadow: 0 2px 0 #ca8a04;
+    }
+
+    .key-pill.nitro-pill {
+      background: #c084fc;
+      color: #0b1426;
+      box-shadow: 0 2px 0 #7e22ce;
     }
 
     .rules-mini {
@@ -772,17 +820,24 @@
       <div id="hud-cp-line">檢查點：<span id="hud-cp-text">0 / 8</span></div>
     </div>
 
-    <!-- 右下角車速＋甩尾集氣儀表 -->
+    <!-- 右下角車速＋甩尾集氣＋氮氣加速儀表 -->
     <div id="hud-bottom-right" class="hud-panel">
       <div class="hud-label">車速</div>
       <div class="hud-value"><span id="hud-speed">0</span><span class="hud-unit">km/h</span></div>
       <div id="speed-bar-track"><div id="speed-bar-fill"></div></div>
       <div id="drift-meter-wrap">
         <div id="drift-meter-header">
-          <span>甩尾集氣（按住空白鍵）</span>
+          <span>甩尾集氣（空白鍵）</span>
           <span id="drift-status-badge">待命</span>
         </div>
         <div id="drift-bar-track"><div id="drift-bar-fill"></div></div>
+      </div>
+      <div id="nitro-meter-wrap">
+        <div id="nitro-meter-header">
+          <span>氮氣加速（按住 E / N）</span>
+          <span id="nitro-status-badge">60%</span>
+        </div>
+        <div id="nitro-bar-track"><div id="nitro-bar-fill"></div></div>
       </div>
     </div>
   </div>
@@ -796,8 +851,8 @@
   <div id="start-screen" class="screen-overlay">
     <div class="card">
       <div class="header-row">
-        <h1>天際賽車 V3</h1>
-        <span class="game-badge">4 款未來賽車 · 甩尾加速 · 3 張賽道 · 12 台電腦</span>
+        <h1>天際賽車 V4</h1>
+        <span class="game-badge">向量分離甩尾 · 氮氣加速 · 4 款賽車 · 3 張賽道 · 12 台電腦</span>
       </div>
 
       <!-- 1. 選擇賽車 -->
@@ -850,18 +905,19 @@
         </div>
       </div>
 
-      <!-- 4. 操作說明（含甩尾教學） -->
+      <!-- 4. 操作說明（含向量甩尾與氮氣加速教學） -->
       <div class="section-block">
         <div class="controls-compact">
           <div><span class="key-pill">↑</span><span class="key-pill">W</span>加速</div>
           <div><span class="key-pill">↓</span><span class="key-pill">S</span>煞車／倒車</div>
           <div><span class="key-pill">←</span><span class="key-pill">A</span>左轉</div>
           <div><span class="key-pill">→</span><span class="key-pill">D</span>右轉</div>
-          <div><span class="key-pill drift-pill">空白鍵</span><span class="key-pill drift-pill">Shift</span>甩尾過彎＋集氣加速</div>
+          <div><span class="key-pill drift-pill">空白鍵</span><span class="key-pill drift-pill">Shift</span>甩尾過彎</div>
+          <div><span class="key-pill nitro-pill">E</span><span class="key-pill nitro-pill">N</span>氮氣加速</div>
         </div>
         <div class="rules-mini">
-          • <strong>甩尾技巧</strong>：過彎時按住<strong>空白鍵</strong>（或 Shift）＋方向鍵即可滑行甩尾，輪胎火花變<strong>藍色→金色</strong>後放開就能觸發<strong>出彎衝刺加速</strong>！<br />
-          • 最快依序通過檢查點跑完 <strong><span id="rule-laps-text">3</span> 圈</strong>獲勝；開出深色主賽道會減速、靜止無法原地轉彎。
+          • <strong>向量分離甩尾</strong>：入彎按住<strong>空白鍵</strong>（或 Shift）＋方向鍵即可慣性橫滑過彎（可反打微調弧度、絕不失控打轉），放開 0.3 秒平滑回正並觸發<strong>出彎小加速</strong>！<br />
+          • <strong>氮氣加速</strong>：按住<strong> E </strong>或<strong> N </strong>（或 X）噴射紫藍極速氮氣！甩尾與完圈都會快速補充氮氣槽；最快跑完 <strong><span id="rule-laps-text">3</span> 圈</strong>獲勝。
         </div>
       </div>
 
@@ -944,7 +1000,7 @@
 
   <script>
     // =========================================================================
-    // 【遊戲設定區】想微調車速、轉向、甩尾或圈數，直接修改下方數字即可！
+    // 【遊戲設定區】想微調車速、向量甩尾抓地力、氮氣加速或圈數，改這裡即可！
     // =========================================================================
     const GAME_CONFIG = {
       // 1. 最高車速（標準模式基準）：賽車在主賽道上的最高速度（單位：遊戲距離／秒）
@@ -955,8 +1011,8 @@
       //    建議範圍：14 ～ 40（數字越小起步越溫和，越大加速越快）
       acceleration: 23,
 
-      // 3. 轉彎速度：一般行駛按左右鍵時的基礎轉向速度（單位：弧度／秒）
-      //    建議範圍：1.2 ～ 2.3（預設 1.65，搭配甩尾輕鬆征服各種急彎）
+      // 3. 轉彎速度：一般行駛按左右鍵時的基礎車頭轉向速度（單位：弧度／秒）
+      //    建議範圍：1.2 ～ 2.3（預設 1.65）
       turnSpeed: 1.65,
 
       // 4. 出界減速：開出深色主賽道後，最高速度會降到原本的幾倍
@@ -967,21 +1023,42 @@
       //    建議範圍：1 ～ 5（預設 3 圈）
       totalLaps: 3,
 
-      // --- 以下為甩尾與進階手感微調（平常可維持預設） ---
-      // 甩尾轉彎倍率：按住空白鍵甩尾時，向內切彎的轉向靈活度倍率（建議範圍：1.15 ～ 1.60）
-      driftTurnBoost: 1.38,
+      // --- 街機向量分離甩尾參數（Arcade Drift Physics） ---
+      // 正常行駛側向摩擦力：越高代表移動方向越快對齊車頭（建議範圍：8.0 ～ 16.0）
+      normalLateralGrip: 11.5,
 
-      // 甩尾出彎加速倍率：一段藍焰／二段金焰衝刺的極速加成（建議範圍：1.12 ～ 1.35）
-      driftBoostTier1: 1.18,
-      driftBoostTier2: 1.28,
+      // 甩尾時側向摩擦力比例：降為原本的 20%～35%，讓車身保留慣性橫向滑行（建議範圍：0.20 ～ 0.35）
+      driftLateralGripRatio: 0.26,
 
-      // 煞車力道：按住煞車鍵減速的快慢（建議範圍：35 ～ 80）
+      // 甩尾最大夾角（度）：限制車頭與實際移動方向最大夾角，避免失控打轉（建議範圍：45 ～ 55）
+      maxDriftAngleDeg: 50,
+
+      // 放開甩尾後抓地力平滑回正時間（秒）：預設 0.30 秒平順抓回直線
+      driftGripRecoverySec: 0.30,
+
+      // 甩尾時車頭向內彎轉向倍率（建議範圍：1.15 ～ 1.55）
+      driftTurnBoost: 1.32,
+
+      // 甩尾出彎小加速（Mini-Turbo）一段藍焰／二段金焰極速倍率（建議範圍：1.12 ～ 1.30）
+      driftBoostTier1: 1.16,
+      driftBoostTier2: 1.25,
+
+      // --- 氮氣加速參數（按住 E / N / X 噴射） ---
+      // 氮氣最高車速倍率（建議範圍：1.22 ～ 1.45）
+      nitroSpeedMult: 1.34,
+
+      // 氮氣噴射推力倍率（建議範圍：1.6 ～ 2.6）
+      nitroAccelMult: 2.15,
+
+      // 氮氣消耗速度（每秒 %；30 代表滿槽可連續噴約 3.3 秒，建議範圍：20 ～ 45）
+      nitroBurnRate: 30,
+
+      // 甩尾補充氮氣速度（每秒 %，建議範圍：15 ～ 35）
+      nitroDriftChargeRate: 24,
+
+      // --- 煞車與滑行 ---
       brakeForce: 56,
-
-      // 放開按鍵的自然減速：滑行停下來的阻力（建議範圍：0.5 ～ 1.6）
       coastDrag: 0.92,
-
-      // 預設電腦對手數量（可在開始畫面直接切換 1 / 6 / 12 台）
       defaultAiCount: 12
     };
 
@@ -1187,6 +1264,8 @@
     const speedBarFillEl = document.getElementById("speed-bar-fill");
     const driftStatusBadgeEl = document.getElementById("drift-status-badge");
     const driftBarFillEl = document.getElementById("drift-bar-fill");
+    const nitroStatusBadgeEl = document.getElementById("nitro-status-badge");
+    const nitroBarFillEl = document.getElementById("nitro-bar-fill");
     const warnOfftrackEl = document.getElementById("warn-offtrack");
     const warnWrongwayEl = document.getElementById("warn-wrongway");
     const bannerInfoEl = document.getElementById("banner-info");
@@ -1274,9 +1353,9 @@
     }
 
     // =========================================================================
-    // 鍵盤輸入管理（含甩尾鍵 Space / Shift，並阻止方向鍵與空白鍵捲動網頁）
+    // 鍵盤輸入管理（含甩尾鍵 Space / Shift、氮氣鍵 E / N / X，阻止方向鍵與空白鍵捲動）
     // =========================================================================
-    const keys = { up: false, down: false, left: false, right: false, drift: false };
+    const keys = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
 
     function clearKeys() {
       keys.up = false;
@@ -1284,6 +1363,7 @@
       keys.left = false;
       keys.right = false;
       keys.drift = false;
+      keys.nitro = false;
     }
 
     function isTypingInInput(e) {
@@ -1302,6 +1382,7 @@
       if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
       if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
       if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.drift = true;
+      if (e.code === "KeyE" || e.code === "KeyN" || e.code === "KeyX") keys.nitro = true;
     }, { passive: false });
 
     window.addEventListener("keyup", (e) => {
@@ -1310,6 +1391,7 @@
       if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
       if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
       if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.drift = false;
+      if (e.code === "KeyE" || e.code === "KeyN" || e.code === "KeyX") keys.nitro = false;
     });
 
     window.addEventListener("blur", clearKeys);
@@ -2473,6 +2555,8 @@
               racer.lap += 1;
               racer.nextCheckpoint = 1;
               racer.completedCheckpoints = (racer.lap - 1) * NUM_CHECKPOINTS;
+              // 跑完一圈補充 25% 氮氣！
+              racer.nitro = Math.min(100, racer.nitro + 25);
             }
           } else {
             racer.completedCheckpoints = (racer.lap - 1) * NUM_CHECKPOINTS + racer.nextCheckpoint;
@@ -2494,7 +2578,7 @@
     }
 
     // =========================================================================
-    // 賽車物理＋街機甩尾系統（含集氣出彎加速、胎痕與火花粒子）
+    // 核心物理重構：街機向量分離甩尾（Arcade Drift Physics：Velocity vs Heading）＋ 氮氣加速
     // =========================================================================
     function stepRacerPhysics(racer, input, dt, speedScale) {
       const trackInfo = findNearestTrackInfo(racer.x, racer.z, racer.lastTrackIdx);
@@ -2508,24 +2592,60 @@
       const baseAccel = GAME_CONFIG.acceleration * sPreset.accelMult * vDef.accelMult;
       const baseTurn = GAME_CONFIG.turnSpeed * vDef.turnMult;
       const offTrackRatio = clamp(GAME_CONFIG.offTrackSpeedRatio + vDef.offTrackBonus, 0.25, 0.85);
+      const maxDriftRad = (GAME_CONFIG.maxDriftAngleDeg * Math.PI) / 180;
 
-      // 1. 甩尾出彎加速倒數
+      // 1. 取得目前車頭朝向向量（Heading）與既有速度向量（Velocity）分解
+      let fwdX = -Math.sin(racer.yaw);
+      let fwdZ = -Math.cos(racer.yaw);
+      let rightX = Math.cos(racer.yaw);
+      let rightZ = -Math.sin(racer.yaw);
+
+      let vFwd = racer.vx * fwdX + racer.vz * fwdZ;
+      let vLat = racer.vx * rightX + racer.vz * rightZ;
+      let totalSpeed = Math.hypot(racer.vx, racer.vz);
+
+      // 2. 出彎小加速（Mini-Turbo）計時與氮氣加速（Nitro）狀態
       if (racer.boostTimer > 0) {
         racer.boostTimer = Math.max(0, racer.boostTimer - dt);
         if (racer.boostTimer <= 0) racer.boostTier = 0;
       }
-      const boostMult = racer.boostTimer > 0
+      const miniTurboMult = racer.boostTimer > 0
         ? (racer.boostTier >= 2 ? GAME_CONFIG.driftBoostTier2 : GAME_CONFIG.driftBoostTier1)
         : 1.0;
 
-      // 2. 柔順轉向輸入
-      const steerRamp = 1 - Math.exp(-10.5 * dt);
-      racer.smoothSteer += (input.steer - racer.smoothSteer) * steerRamp;
-      racer.isBraking = !!(input.brake && racer.speed > 1);
+      // 氮氣加速觸發與充能（按住 E / N / X 噴射；一般行駛慢充、甩尾快充！）
+      const minNitroStart = racer.isNitro ? 0.5 : 5.0;
+      const canNitro = !!(input.nitro && racer.nitro > minNitroStart && vFwd > 4 && !input.brake);
+      racer.isNitro = canNitro;
 
-      // 3. 甩尾狀態機（按住空白鍵/Shift＋一定車速即可起甩，放開依集氣觸發加速！）
+      if (racer.isNitro) {
+        racer.nitro = Math.max(0, racer.nitro - GAME_CONFIG.nitroBurnRate * dt);
+        if (racer.nitro <= 0.1) {
+          racer.nitro = 0;
+          racer.isNitro = false;
+        }
+      } else {
+        // 未噴射時：在主賽道上高速行駛微幅回復，甩尾中大幅補充氮氣！
+        if (racer.isDrifting && totalSpeed > baseMax * 0.28) {
+          racer.nitro = Math.min(100, racer.nitro + GAME_CONFIG.nitroDriftChargeRate * dt);
+        } else if (racer.onTrack && vFwd > baseMax * 0.35) {
+          racer.nitro = Math.min(100, racer.nitro + 4.5 * dt);
+        }
+      }
+
+      const nitroMult = racer.isNitro ? GAME_CONFIG.nitroSpeedMult : 1.0;
+      // 若同時觸發 Mini-Turbo 與氮氣，平滑疊加並加上安全上限，保持好控制
+      const combinedBoostMult = Math.min(1.48, Math.max(miniTurboMult, nitroMult) + (racer.isNitro && racer.boostTimer > 0 ? 0.08 : 0));
+
+      // 3. 轉向平滑輸入
+      const steerRamp = 1 - Math.exp(-11.0 * dt);
+      racer.smoothSteer += (input.steer - racer.smoothSteer) * steerRamp;
+      racer.isBraking = !!(input.brake && vFwd > 1.0);
+
+      // 4. 甩尾狀態機（Drift State Machine）
+      //    觸發條件：前進速度超過閾值 ＋ 按住甩尾鍵（Space/Shift） ＋ 有轉向輸入
       const minDriftSpeed = baseMax * 0.30;
-      const wantsDrift = !!(input.drift && racer.speed > minDriftSpeed && !input.brake);
+      const wantsDrift = !!(input.drift && vFwd > minDriftSpeed && !input.brake);
 
       if (wantsDrift) {
         if (!racer.isDrifting) {
@@ -2533,108 +2653,151 @@
             racer.isDrifting = true;
             racer.driftDir = Math.sign(input.steer);
             racer.driftCharge = 0;
+            racer.gripRecoveryTimer = 0;
           }
         } else {
-          // 甩尾集氣（內切越多集氣越快）
-          const inwardBonus = (input.steer * racer.driftDir > 0) ? 1.25 : 0.72;
+          // 甩尾集氣（朝彎內切時充得更快）
+          const inwardBonus = (input.steer * racer.driftDir > 0) ? 1.25 : 0.78;
           racer.driftCharge += dt * vDef.driftChargeMult * inwardBonus;
         }
       } else if (racer.isDrifting) {
-        // 放開甩尾鍵 → 檢查是否觸發一段藍焰／二段金焰加速！
+        // 放開甩尾鍵 → 啟動 0.30 秒側向抓地力平滑回正，並依集氣給予出彎小加速（Mini-Turbo）
         if (racer.driftCharge >= DRIFT_TIER2_TIME) {
           racer.boostTier = 2;
-          racer.boostTimer = 1.45;
-          racer.speed = Math.max(racer.speed, baseMax * 1.12);
+          racer.boostTimer = 1.35;
+          vFwd = Math.max(vFwd, baseMax * 1.10);
         } else if (racer.driftCharge >= DRIFT_TIER1_TIME) {
           racer.boostTier = 1;
-          racer.boostTimer = 0.88;
-          racer.speed = Math.max(racer.speed, baseMax * 1.05);
+          racer.boostTimer = 0.85;
+          vFwd = Math.max(vFwd, baseMax * 1.04);
         }
         racer.isDrifting = false;
         racer.driftDir = 0;
         racer.driftCharge = 0;
+        racer.gripRecoveryTimer = GAME_CONFIG.driftGripRecoverySec;
       }
 
-      // 計算甩尾車身側滑角度（driftAngle）：視覺上車尾甩出、車頭朝彎心，還能反打微調弧度！
-      let targetDriftAngle = 0;
-      if (racer.isDrifting) {
-        const extraIn = clamp(input.steer * racer.driftDir, -1, 1);
-        targetDriftAngle = racer.driftDir * (0.42 + extraIn * 0.14); // 約 16° ～ 32° 側滑角
-      }
-      racer.driftAngle += (targetDriftAngle - racer.driftAngle) * (1 - Math.exp(-8.5 * dt));
-
-      // 4. 縱向速度計算（甩尾時維持約 90% 速度滑過彎道，出彎加速瞬間衝刺！）
-      const cornerScrub = racer.isDrifting ? 0.90 : (1 - Math.abs(racer.smoothSteer) * 0.10);
-      const effectiveMax = (racer.onTrack ? baseMax : baseMax * offTrackRatio) * cornerScrub * boostMult;
-      const effectiveReverseMax = baseMax * 0.34;
-
-      if (input.throttle && !input.brake) {
-        if (racer.speed < 0) {
-          racer.speed = Math.min(0, racer.speed + GAME_CONFIG.brakeForce * dt);
-        } else if (racer.speed < effectiveMax) {
-          const boostAccelMult = racer.boostTimer > 0 ? 1.85 : 1.0;
-          const headroom = clamp(1 - (racer.speed / (effectiveMax * 1.3)) * 0.30, 0.50, 1);
-          racer.speed = Math.min(effectiveMax, racer.speed + baseAccel * boostAccelMult * headroom * dt);
-        }
-      } else if (input.brake && !input.throttle) {
-        if (racer.speed > 0.6) {
-          racer.speed = Math.max(0, racer.speed - GAME_CONFIG.brakeForce * dt);
-        } else {
-          racer.speed = Math.max(-effectiveReverseMax, racer.speed - baseAccel * 0.7 * dt);
-        }
-      } else {
-        racer.speed *= Math.exp(-GAME_CONFIG.coastDrag * dt);
-        const linearStop = 4.0 * dt;
-        if (Math.abs(racer.speed) <= linearStop) {
-          racer.speed = 0;
-        } else {
-          racer.speed -= Math.sign(racer.speed) * linearStop;
-        }
-      }
-
-      if (racer.speed > effectiveMax) {
-        const excess = racer.speed - effectiveMax;
-        racer.speed = effectiveMax + excess * Math.exp(-3.2 * dt);
-        if (racer.speed - effectiveMax < 0.2) racer.speed = effectiveMax;
-      } else if (racer.speed < -effectiveReverseMax) {
-        const excess = -effectiveReverseMax - racer.speed;
-        racer.speed = -effectiveReverseMax - excess * Math.exp(-3.2 * dt);
-      }
-
-      // 5. 轉向角速度（靜止時不可原地轉彎；甩尾時過彎半徑更犀利且可反打控制弧度！）
-      const absSpeed = Math.abs(racer.speed);
+      // 5. 車頭朝向（Heading / yaw）旋轉更新
+      //    靜止時不可原地轉彎；甩尾時反打方向盤平滑調整弧度，不會瞬間抓死！
       const minTurnSpeed = 1.0;
       const fullTurnSpeed = 12.0;
       let turnRatio = 0;
-      if (absSpeed > minTurnSpeed) {
-        turnRatio = clamp((absSpeed - minTurnSpeed) / (fullTurnSpeed - minTurnSpeed), 0, 1);
+      if (totalSpeed > minTurnSpeed) {
+        turnRatio = clamp((totalSpeed - minTurnSpeed) / (fullTurnSpeed - minTurnSpeed), 0, 1);
       }
-      const steerDir = racer.speed >= 0 ? 1 : -1;
+      const reverseSign = vFwd >= -0.2 ? 1 : -1;
 
       if (racer.isDrifting) {
-        // 甩尾中：按同方向大內切、放開方向維持中弧度、反打方向拉寬外切（超好控！）
-        const steerMod = input.steer * racer.driftDir; // +1 同向, 0 不按, -1 反打
-        const driftSteerAmount = racer.driftDir * (0.76 + steerMod * 0.56);
-        racer.yaw = normalizeAngle(
-          racer.yaw + driftSteerAmount * baseTurn * GAME_CONFIG.driftTurnBoost * turnRatio * dt
-        );
+        // steerMod: +1 = 繼續向彎內切, 0 = 放開方向維持甩尾弧度, -1 = 反打方向盤拉寬出彎弧度
+        const steerMod = input.steer * racer.driftDir;
+        let headingTurnRate;
+        if (steerMod >= 0) {
+          headingTurnRate = racer.driftDir * (0.58 + steerMod * 0.62) * baseTurn * GAME_CONFIG.driftTurnBoost;
+        } else {
+          // 反打輔助：平滑把車頭往移動方向拉回一點，拉寬滑行弧度而不瞬間咬死
+          headingTurnRate = racer.driftDir * (0.58 + steerMod * 0.92) * baseTurn * 1.05;
+        }
+        racer.yaw = normalizeAngle(racer.yaw + headingTurnRate * turnRatio * dt);
       } else {
         racer.yaw = normalizeAngle(
-          racer.yaw + racer.smoothSteer * baseTurn * turnRatio * steerDir * dt
+          racer.yaw + racer.smoothSteer * baseTurn * turnRatio * reverseSign * dt
         );
       }
 
-      // 6. 位移更新（沿前進方向移動＋甩尾微幅外側離心滑移感）
-      const fwdX = -Math.sin(racer.yaw);
-      const fwdZ = -Math.cos(racer.yaw);
-      const rightX = Math.cos(racer.yaw);
-      const rightZ = -Math.sin(racer.yaw);
-      const lateralSlide = racer.isDrifting ? (-racer.driftDir * racer.speed * 0.08) : 0;
+      // 6. 最大甩尾夾角限制（防止失控打轉 Spin！）
+      //    計算目前車頭朝向（yaw）與實際移動向量方向（velYaw）的夾角，嚴格限制在 ±maxDriftRad（預設 50°）內
+      if (totalSpeed > 3.5 && vFwd > 0) {
+        const currentVelYaw = Math.atan2(-racer.vx, -racer.vz);
+        const rawSlip = normalizeAngle(racer.yaw - currentVelYaw);
+        if (Math.abs(rawSlip) > maxDriftRad) {
+          racer.yaw = normalizeAngle(currentVelYaw + Math.sign(rawSlip) * maxDriftRad);
+        }
+      }
 
-      racer.x += (fwdX * racer.speed + rightX * lateralSlide) * dt;
-      racer.z += (fwdZ * racer.speed + rightZ * lateralSlide) * dt;
+      // 重新用限制後的車頭朝向分解速度向量（Velocity Vector 分離計算核心！）
+      fwdX = -Math.sin(racer.yaw);
+      fwdZ = -Math.cos(racer.yaw);
+      rightX = Math.cos(racer.yaw);
+      rightZ = -Math.sin(racer.yaw);
 
-      // 7. 外側護欄柔和引導（不掉出地圖、不卡牆）
+      vFwd = racer.vx * fwdX + racer.vz * fwdZ;
+      vLat = racer.vx * rightX + racer.vz * rightZ;
+
+      // 7. 計算本幀側向摩擦力（Lateral Grip）：
+      //    - 正常行駛：高側向抓地力（normalLateralGrip），速度向量快速對齊車頭
+      //    - 甩尾狀態：側向抓地力降至 26%（20%~35%），保留原本慣性軌跡橫向滑行
+      //    - 結束甩尾：於 0.30 秒內平滑從低抓地恢復至高抓地
+      const normalGrip = GAME_CONFIG.normalLateralGrip;
+      const driftGrip = normalGrip * GAME_CONFIG.driftLateralGripRatio;
+      let currentLateralGrip = normalGrip;
+
+      if (racer.isDrifting) {
+        // 反打方向盤時略微提高一點抓地力，幫助玩家穩穩收窄滑行
+        const counterSteerBonus = (input.steer * racer.driftDir < -0.1) ? 1.18 : 1.0;
+        currentLateralGrip = driftGrip * counterSteerBonus;
+      } else if (racer.gripRecoveryTimer > 0) {
+        racer.gripRecoveryTimer = Math.max(0, racer.gripRecoveryTimer - dt);
+        const recoveryT = 1 - (racer.gripRecoveryTimer / Math.max(0.05, GAME_CONFIG.driftGripRecoverySec));
+        currentLateralGrip = driftGrip + (normalGrip - driftGrip) * recoveryT;
+      }
+
+      // 8. 側向摩擦阻尼＋街機能量回饋（把部分被吸收的側向動能平滑轉回前進動能，過彎順滑不拖泥帶水）
+      const latDecay = Math.exp(-currentLateralGrip * dt);
+      const prevAbsLat = Math.abs(vLat);
+      vLat *= latDecay;
+      const shedLat = prevAbsLat - Math.abs(vLat);
+      if (vFwd > 0 && shedLat > 0) {
+        const energyTransfer = racer.isDrifting ? 0.38 : 0.62;
+        vFwd += shedLat * energyTransfer;
+      }
+
+      // 9. 縱向油門／煞車／倒車／氮氣推力
+      const effectiveMax = (racer.onTrack ? baseMax : baseMax * offTrackRatio) * combinedBoostMult;
+      const effectiveReverseMax = baseMax * 0.34;
+      const accelBoostMult = racer.isNitro
+        ? GAME_CONFIG.nitroAccelMult
+        : (racer.boostTimer > 0 ? 1.75 : 1.0);
+
+      if ((input.throttle || racer.isNitro) && !input.brake) {
+        if (vFwd < 0) {
+          vFwd = Math.min(0, vFwd + GAME_CONFIG.brakeForce * dt);
+        } else if (vFwd < effectiveMax) {
+          const headroom = clamp(1 - (vFwd / (effectiveMax * 1.32)) * 0.28, 0.50, 1);
+          vFwd = Math.min(effectiveMax, vFwd + baseAccel * accelBoostMult * headroom * dt);
+        }
+      } else if (input.brake && !input.throttle) {
+        if (vFwd > 0.6) {
+          vFwd = Math.max(0, vFwd - GAME_CONFIG.brakeForce * dt);
+        } else {
+          vFwd = Math.max(-effectiveReverseMax, vFwd - baseAccel * 0.72 * dt);
+        }
+      } else {
+        vFwd *= Math.exp(-GAME_CONFIG.coastDrag * dt);
+        const linearStop = 4.0 * dt;
+        if (Math.abs(vFwd) <= linearStop) {
+          vFwd = 0;
+        } else {
+          vFwd -= Math.sign(vFwd) * linearStop;
+        }
+      }
+
+      // 出界或加速結束後平滑降回有效最高速
+      if (vFwd > effectiveMax) {
+        const excess = vFwd - effectiveMax;
+        vFwd = effectiveMax + excess * Math.exp(-3.0 * dt);
+        if (vFwd - effectiveMax < 0.2) vFwd = effectiveMax;
+      } else if (vFwd < -effectiveReverseMax) {
+        const excess = -effectiveReverseMax - vFwd;
+        vFwd = -effectiveReverseMax - excess * Math.exp(-3.0 * dt);
+      }
+
+      // 10. 重組世界座標速度向量（Velocity）並更新位置
+      racer.vx = fwdX * vFwd + rightX * vLat;
+      racer.vz = fwdZ * vFwd + rightZ * vLat;
+      racer.x += racer.vx * dt;
+      racer.z += racer.vz * dt;
+
+      // 11. 外側護欄柔性引導（沿切線平順滑行，只消除朝牆外的速度向量分量，絕不卡牆！）
       const postInfo = findNearestTrackInfo(racer.x, racer.z, racer.lastTrackIdx);
       racer.lastTrackIdx = postInfo.idx;
       racer.onTrack = postInfo.dist <= TRACK_HALF_WIDTH;
@@ -2645,84 +2808,121 @@
         racer.x = postInfo.cx + nx * SAFETY_APRON_HALF_WIDTH;
         racer.z = postInfo.cz + nz * SAFETY_APRON_HALF_WIDTH;
 
-        const outwardDot = fwdX * racer.speed * nx + fwdZ * racer.speed * nz;
-        if (outwardDot > 0) {
-          racer.speed *= Math.exp(-2.0 * dt);
+        const outwardSpeed = racer.vx * nx + racer.vz * nz;
+        if (outwardSpeed > 0) {
+          racer.vx -= outwardSpeed * nx;
+          racer.vz -= outwardSpeed * nz;
+          const wallDrag = Math.exp(-1.4 * dt);
+          racer.vx *= wallDrag;
+          racer.vz *= wallDrag;
         }
       }
 
-      // 8. 逆向偵測
-      const alignDot = fwdX * postInfo.tx + fwdZ * postInfo.tz;
-      if (racer.speed > 4 && alignDot < -0.35) {
-        racer.wrongWayTimer += dt;
+      // 更新速度純量、真實移動方向（velYaw）與真實側滑夾角（slipAngle）
+      const newSpeedMag = Math.hypot(racer.vx, racer.vz);
+      racer.speed = vFwd >= -0.2 ? newSpeedMag : -newSpeedMag;
+      if (newSpeedMag > 1.5 && vFwd > 0) {
+        racer.velYaw = Math.atan2(-racer.vx, -racer.vz);
+        racer.slipAngle = normalizeAngle(racer.yaw - racer.velYaw);
+      } else {
+        racer.velYaw = racer.yaw;
+        racer.slipAngle = 0;
+      }
+
+      // 12. 逆向偵測（依實際速度向量與賽道切線比對）
+      if (newSpeedMag > 4.5) {
+        const moveAlign = (racer.vx * postInfo.tx + racer.vz * postInfo.tz) / newSpeedMag;
+        if (moveAlign < -0.35) {
+          racer.wrongWayTimer += dt;
+        } else {
+          racer.wrongWayTimer = Math.max(0, racer.wrongWayTimer - dt * 2.5);
+        }
       } else {
         racer.wrongWayTimer = Math.max(0, racer.wrongWayTimer - dt * 2.5);
       }
 
-      // 9. 賽車懸吊側傾與加減速點頭（貼地真實動態）
-      const rollSign = racer.isDrifting ? -racer.driftDir * 1.15 : -racer.smoothSteer;
-      const targetRoll = rollSign * turnRatio * 0.085;
-      const targetPitch = racer.boostTimer > 0
-        ? 0.055
-        : (input.throttle ? 0.025 : (racer.isBraking ? -0.045 : 0));
-      const damp = 1 - Math.exp(-10 * dt);
-      racer.roll += (targetRoll - racer.roll) * damp;
-      racer.pitch += (targetPitch - racer.pitch) * damp;
+      // 13. 車身懸吊側傾、仰俯與前輪自動反打視覺表現
+      const rollTarget = clamp(-racer.slipAngle * 0.16 - racer.smoothSteer * turnRatio * 0.06, -0.14, 0.14);
+      const pitchTarget = racer.isNitro
+        ? 0.072
+        : (racer.boostTimer > 0 ? 0.052 : (input.throttle ? 0.025 : (racer.isBraking ? -0.048 : 0)));
+      const bodyDamp = 1 - Math.exp(-10 * dt);
+      racer.roll += (rollTarget - racer.roll) * bodyDamp;
+      racer.pitch += (pitchTarget - racer.pitch) * bodyDamp;
 
-      // 10. 輪胎滾動與前輪轉向角（甩尾時前輪自動微幅反打！）
       racer.wheelSpin += racer.speed * dt * 1.85;
-      const targetWheelSteer = racer.isDrifting
-        ? (-racer.driftDir * 0.28 + racer.smoothSteer * 0.16)
-        : (racer.smoothSteer * 0.42);
+      // 當車身橫向側滑時，前輪會自然朝速度方向反打（Counter-Steer），視覺超逼真！
+      const targetWheelSteer = Math.abs(racer.slipAngle) > 0.12
+        ? clamp(-racer.slipAngle * 0.62 + racer.smoothSteer * 0.25, -0.52, 0.52)
+        : clamp(racer.smoothSteer * 0.42, -0.45, 0.45);
       racer.frontWheelAngle += (targetWheelSteer - racer.frontWheelAngle) * (1 - Math.exp(-14 * dt));
 
-      // 11. 產生甩尾胎痕與後輪白煙／藍金火花（僅本地玩家與附近電腦產生，保持流暢）
-      if (racer.isDrifting && racer.speed > 14 && localRacer) {
+      // 14. 甩尾胎痕、白煙／藍金火花，以及氮氣噴射紫藍尾跡粒子
+      if (localRacer) {
         const distToCam = Math.hypot(racer.x - localRacer.x, racer.z - localRacer.z);
-        if (distToCam < 120) {
-          racer.skidEmitTimer += dt;
-          if (racer.skidEmitTimer >= 0.045) {
-            racer.skidEmitTimer = 0;
-            const renderYaw = racer.yaw + racer.driftAngle;
-            const rfwdX = -Math.sin(renderYaw);
-            const rfwdZ = -Math.cos(renderYaw);
-            const rrightX = Math.cos(renderYaw);
-            const rrightZ = -Math.sin(renderYaw);
-            const hw = racer.visual.rearTrackHalfWidth;
-            const rz = racer.visual.rearAxleZ;
+        if (distToCam < 125) {
+          const isSlidingVisually = (racer.isDrifting || Math.abs(racer.slipAngle) > 0.20) && newSpeedMag > 14;
+          if (isSlidingVisually) {
+            racer.skidEmitTimer += dt;
+            if (racer.skidEmitTimer >= 0.042) {
+              racer.skidEmitTimer = 0;
+              const hw = racer.visual.rearTrackHalfWidth;
+              const rz = racer.visual.rearAxleZ;
 
-            for (const side of [-1, 1]) {
-              const wx = racer.x - rfwdX * rz + rrightX * (side * hw);
-              const wz = racer.z - rfwdZ * rz + rrightZ * (side * hw);
-              spawnSkidMark(wx, wz, racer.yaw);
+              for (const side of [-1, 1]) {
+                const wx = racer.x - fwdX * rz + rightX * (side * hw);
+                const wz = racer.z - fwdZ * rz + rightZ * (side * hw);
+                // 胎痕沿真實移動向量 velYaw 鋪設，過彎痕跡絲滑連續！
+                spawnSkidMark(wx, wz, racer.velYaw);
 
-              // 依集氣階段切換白煙 → 藍焰火花 → 金焰火花
-              let pColor = 0xe2e8f0;
-              let pScale = 0.95;
-              if (racer.driftCharge >= DRIFT_TIER2_TIME) {
-                pColor = 0xfde047;
-                pScale = 1.25;
-              } else if (racer.driftCharge >= DRIFT_TIER1_TIME) {
-                pColor = 0x38bdf8;
-                pScale = 1.10;
+                let pColor = 0xe2e8f0;
+                let pScale = 0.92;
+                if (racer.isDrifting && racer.driftCharge >= DRIFT_TIER2_TIME) {
+                  pColor = 0xfde047;
+                  pScale = 1.25;
+                } else if (racer.isDrifting && racer.driftCharge >= DRIFT_TIER1_TIME) {
+                  pColor = 0x38bdf8;
+                  pScale = 1.12;
+                }
+                spawnDriftParticle(
+                  wx,
+                  0.34,
+                  wz,
+                  -fwdX * 5.5 + (Math.random() - 0.5) * 3.5,
+                  2.1 + Math.random() * 1.6,
+                  -fwdZ * 5.5 + (Math.random() - 0.5) * 3.5,
+                  pColor,
+                  0.26 + Math.random() * 0.14,
+                  pScale
+                );
               }
+            }
+          }
+
+          if (racer.isNitro && newSpeedMag > 10) {
+            racer.nitroEmitTimer += dt;
+            if (racer.nitroEmitTimer >= 0.04) {
+              racer.nitroEmitTimer = 0;
+              const rz = racer.visual.rearAxleZ + 0.9;
+              const nx = racer.x - fwdX * rz + (Math.random() - 0.5) * 0.8;
+              const nz = racer.z - fwdZ * rz + (Math.random() - 0.5) * 0.8;
               spawnDriftParticle(
-                wx,
-                0.35,
-                wz,
-                -rfwdX * 6 + (Math.random() - 0.5) * 3.5,
-                2.2 + Math.random() * 1.8,
-                -rfwdZ * 6 + (Math.random() - 0.5) * 3.5,
-                pColor,
-                0.28 + Math.random() * 0.14,
-                pScale
+                nx,
+                0.55,
+                nz,
+                -fwdX * 14 + (Math.random() - 0.5) * 2.5,
+                0.8 + Math.random() * 0.9,
+                -fwdZ * 14 + (Math.random() - 0.5) * 2.5,
+                Math.random() > 0.45 ? 0xc084fc : 0x38bdf8,
+                0.22 + Math.random() * 0.1,
+                0.85
               );
             }
           }
         }
       }
 
-      // 12. 檢查點與圈數更新
+      // 15. 檢查點與圈數更新
       const justFinished = updateCheckpointProgress(racer, raceElapsedTime, dt);
       racer.progressScore = computeRacerProgressScore(racer);
 
@@ -2730,7 +2930,7 @@
     }
 
     // =========================================================================
-    // 電腦對手 AI（過急彎也會自然甩尾滑過！）
+    // 電腦對手 AI（搭配向量甩尾與直道氮氣加速）
     // =========================================================================
     function computeAiInput(ai, dt) {
       const info = findNearestTrackInfo(ai.x, ai.z, ai.lastTrackIdx);
@@ -2745,13 +2945,14 @@
 
       const sPreset = SPEED_PRESETS[activeSpeedPreset] || SPEED_PRESETS.standard;
       const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult;
-      const lookAheadSteps = Math.round(clamp(7 + (ai.speed / (refMax || 1)) * 8, 7, 15));
+      const lookAheadSteps = Math.round(clamp(7 + (Math.abs(ai.speed) / (refMax || 1)) * 8, 7, 15));
       const targetSample = trackSamples[(info.idx + lookAheadSteps) % TRACK_SAMPLES_COUNT];
       const tx = targetSample.pos.x + targetSample.right.x * desiredLane;
       const tz = targetSample.pos.z + targetSample.right.z * desiredLane;
 
       const toTargetYaw = Math.atan2(-(tx - ai.x), -(tz - ai.z));
-      const angleDiff = normalizeAngle(toTargetYaw - ai.yaw);
+      const refHeading = Math.abs(ai.speed) > 8 ? lerpAngle(ai.yaw, ai.velYaw, 0.5) : ai.yaw;
+      const angleDiff = normalizeAngle(toTargetYaw - refHeading);
 
       let maxUpcomingTurn = 0;
       for (let k = 8; k <= 24; k += 2) {
@@ -2764,20 +2965,27 @@
       let targetSpeed = aiTop;
 
       if (maxUpcomingTurn > 0.19) {
-        targetSpeed = aiTop * (0.62 * diffPreset.cornerFactor);
+        targetSpeed = aiTop * (0.64 * diffPreset.cornerFactor);
       } else if (maxUpcomingTurn > 0.11) {
-        targetSpeed = aiTop * (0.82 * diffPreset.cornerFactor);
+        targetSpeed = aiTop * (0.84 * diffPreset.cornerFactor);
       }
       if (Math.abs(angleDiff) > 0.55) {
-        targetSpeed = Math.min(targetSpeed, aiTop * 0.65);
+        targetSpeed = Math.min(targetSpeed, aiTop * 0.66);
       }
 
       const steer = clamp(angleDiff * 2.35, -1, 1);
       const throttle = ai.speed <= targetSpeed + 0.5;
-      const brake = ai.speed > targetSpeed + 11;
-      const drift = !brake && Math.abs(angleDiff) > 0.24 && ai.speed > aiTop * 0.55;
+      const brake = ai.speed > targetSpeed + 12;
+      const drift = !brake && Math.abs(angleDiff) > 0.25 && ai.speed > aiTop * 0.55;
+      // 普通／困難電腦在長直道且氮氣充足時也會偶爾開啟氮氣衝刺
+      const nitro = activeDifficulty !== "easy"
+        && !drift
+        && !brake
+        && maxUpcomingTurn < 0.08
+        && Math.abs(angleDiff) < 0.14
+        && (ai.isNitro ? ai.nitro > 35 : ai.nitro > 82);
 
-      return { throttle, brake, steer, drift };
+      return { throttle, brake, steer, drift, nitro };
     }
 
     // =========================================================================
@@ -2857,7 +3065,12 @@
         z: spawn.z,
         lastCheckedX: spawn.x,
         lastCheckedZ: spawn.z,
+        // 向量分離核心：Heading（yaw）與 Velocity（vx, vz / velYaw）完全分開計算！
         yaw: spawn.yaw,
+        vx: 0,
+        vz: 0,
+        velYaw: spawn.yaw,
+        slipAngle: 0,
         speed: 0,
         smoothSteer: 0,
         roll: 0,
@@ -2865,14 +3078,18 @@
         wheelSpin: 0,
         frontWheelAngle: 0,
         isBraking: false,
-        // 甩尾與加速狀態
+        // 甩尾狀態機與平滑抓地力恢復
         isDrifting: false,
         driftDir: 0,
-        driftAngle: 0,
         driftCharge: 0,
+        gripRecoveryTimer: 0,
         boostTimer: 0,
         boostTier: 0,
         skidEmitTimer: 0,
+        // 氮氣加速系統（起跑即配 60% 氮氣，甩尾與完圈皆會快速充能）
+        nitro: 60,
+        isNitro: false,
+        nitroEmitTimer: 0,
         hoverPhase: slotIndex * 0.9,
         lap: 1,
         nextCheckpoint: 1,
@@ -2892,9 +3109,9 @@
         netTargetX: spawn.x,
         netTargetZ: spawn.z,
         netTargetYaw: spawn.yaw,
-        netTargetDriftAngle: 0,
         netTargetSpeed: 0,
         netTargetBoostTier: 0,
+        netTargetNitro: false,
         disconnected: false
       };
 
@@ -2903,14 +3120,13 @@
     }
 
     function syncRacerVisual(racer, animTime) {
-      const renderYaw = racer.yaw + racer.driftAngle;
+      // 車身直接旋轉至真實車頭朝向（Heading = racer.yaw），速度向量分離自然呈現真實橫移角度！
       racer.visual.root.position.set(racer.x, 0, racer.z);
-      racer.visual.root.rotation.y = renderYaw;
+      racer.visual.root.rotation.y = racer.yaw;
 
       racer.visual.bodyGroup.rotation.z = racer.roll;
       racer.visual.bodyGroup.rotation.x = racer.pitch;
 
-      // 輪胎滾動＋前輪轉向
       for (const pivot of racer.visual.frontWheelPivots) {
         pivot.rotation.y = racer.frontWheelAngle;
       }
@@ -2918,7 +3134,6 @@
         spinMesh.rotation.x = -racer.wheelSpin;
       }
 
-      // 煞車燈與甩尾燈色
       if (racer.isBraking) {
         racer.visual.taillightMat.color.setHex(0xff1e1e);
       } else if (racer.isDrifting) {
@@ -2927,15 +3142,25 @@
         racer.visual.taillightMat.color.setHex(0x991b1b);
       }
 
-      // 甩尾出彎渦輪尾焰
-      const isBoosting = racer.boostTimer > 0 || racer.netTargetBoostTier > 0;
+      // 氮氣噴射（紫藍烈焰）優先，其次為甩尾出彎小加速（藍焰／金焰）
+      const nitroActive = racer.isNitro || racer.netTargetNitro;
+      const miniBoostActive = racer.boostTimer > 0 || racer.netTargetBoostTier > 0;
       const tier = racer.boostTimer > 0 ? racer.boostTier : racer.netTargetBoostTier;
-      if (isBoosting) {
-        racer.visual.boostFlameMat.color.setHex(tier >= 2 ? 0xfde047 : 0x38bdf8);
-        const flameLen = (tier >= 2 ? 1.85 : 1.35) + Math.sin(animTime * 36 + racer.hoverPhase) * 0.2;
+
+      if (nitroActive) {
+        racer.visual.boostFlameMat.color.setHex(0xc084fc);
+        const flameLen = 2.25 + Math.sin(animTime * 44 + racer.hoverPhase) * 0.28;
         for (const flame of racer.visual.boostFlames) {
           flame.visible = true;
-          flame.scale.set(tier >= 2 ? 1.25 : 1.0, flameLen, tier >= 2 ? 1.25 : 1.0);
+          flame.scale.set(1.38, flameLen, 1.38);
+          flame.position.z = flame.userData.baseZ + flameLen * 0.56;
+        }
+      } else if (miniBoostActive) {
+        racer.visual.boostFlameMat.color.setHex(tier >= 2 ? 0xfde047 : 0x38bdf8);
+        const flameLen = (tier >= 2 ? 1.80 : 1.35) + Math.sin(animTime * 36 + racer.hoverPhase) * 0.2;
+        for (const flame of racer.visual.boostFlames) {
+          flame.visible = true;
+          flame.scale.set(tier >= 2 ? 1.22 : 1.0, flameLen, tier >= 2 ? 1.22 : 1.0);
           flame.position.z = flame.userData.baseZ + flameLen * 0.55;
         }
       } else {
@@ -2966,9 +3191,13 @@
     function updateFollowCamera(dt, steerHint) {
       if (!localRacer) return;
 
-      // 鏡頭平順跟隨實際行駛方向 moveYaw（不跟隨側滑角），甩尾時能清楚看見賽車橫移拉煙與前方彎道！
-      const yawLerp = 1 - Math.exp(-5.8 * dt);
-      camYawSmooth = lerpAngle(camYawSmooth, localRacer.yaw, yawLerp);
+      // 鏡頭平順追蹤「75% 真實移動方向 velYaw ＋ 25% 車頭朝向 yaw」：
+      // 甩尾時車身可以清楚橫擺最高 50°，鏡頭仍穩穩對準前方彎道！
+      const targetCamYaw = localRacer.speed > 6
+        ? lerpAngle(localRacer.velYaw, localRacer.yaw, 0.28)
+        : localRacer.yaw;
+      const yawLerp = 1 - Math.exp(-6.0 * dt);
+      camYawSmooth = lerpAngle(camYawSmooth, targetCamYaw, yawLerp);
 
       const fwdX = -Math.sin(camYawSmooth);
       const fwdZ = -Math.cos(camYawSmooth);
@@ -2977,21 +3206,22 @@
 
       const sPreset = SPEED_PRESETS[activeSpeedPreset] || SPEED_PRESETS.standard;
       const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult;
-      const speedFactor = clamp(Math.abs(localRacer.speed) / (refMax || 1), 0, 1.25);
+      const speedFactor = clamp(Math.abs(localRacer.speed) / (refMax || 1), 0, 1.4);
 
-      const camDist = 16.5 + speedFactor * 2.8 + (localRacer.boostTimer > 0 ? 1.2 : 0);
-      const camHeight = 7.8 + speedFactor * 1.1;
+      const boostExtraDist = localRacer.isNitro ? 1.8 : (localRacer.boostTimer > 0 ? 1.0 : 0);
+      const camDist = 16.4 + speedFactor * 2.6 + boostExtraDist;
+      const camHeight = 7.8 + Math.min(speedFactor, 1.2) * 1.0;
 
       const desiredPosX = localRacer.x - fwdX * camDist;
       const desiredPosZ = localRacer.z - fwdZ * camDist;
 
-      const posLerp = 1 - Math.exp(-8.2 * dt);
+      const posLerp = 1 - Math.exp(-8.4 * dt);
       camPos.x += (desiredPosX - camPos.x) * posLerp;
       camPos.y += (camHeight - camPos.y) * posLerp;
       camPos.z += (desiredPosZ - camPos.z) * posLerp;
 
-      const peekInput = localRacer.isDrifting ? localRacer.driftDir * 1.1 : steerHint;
-      const turnPeek = -peekInput * 5.8 * Math.min(speedFactor, 1);
+      const peekInput = localRacer.isDrifting ? localRacer.driftDir * 1.15 : steerHint;
+      const turnPeek = -peekInput * 5.6 * Math.min(speedFactor, 1);
       const desiredLookX = localRacer.x + fwdX * 23 + rightX * turnPeek;
       const desiredLookZ = localRacer.z + fwdZ * 23 + rightZ * turnPeek;
 
@@ -3000,12 +3230,15 @@
       camLook.y += (1.8 - camLook.y) * lookLerp;
       camLook.z += (desiredLookZ - camLook.z) * lookLerp;
 
-      // 出彎衝刺時微幅拉廣視野（60° → 66°），速度感超爽
-      const targetFov = localRacer.boostTimer > 0
-        ? (localRacer.boostTier >= 2 ? BASE_FOV + 7 : BASE_FOV + 4.5)
-        : BASE_FOV;
+      // 氮氣噴射（+8.5°）與出彎小加速（+4.5°～+6.5°）動態廣角速度感
+      let targetFov = BASE_FOV;
+      if (localRacer.isNitro) {
+        targetFov = BASE_FOV + 8.5;
+      } else if (localRacer.boostTimer > 0) {
+        targetFov = localRacer.boostTier >= 2 ? BASE_FOV + 6.5 : BASE_FOV + 4.5;
+      }
       if (Math.abs(camera.fov - targetFov) > 0.05) {
-        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
+        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6.5 * dt));
         camera.updateProjectionMatrix();
       }
 
@@ -3289,6 +3522,23 @@
         driftStatusBadgeEl.className = "";
       }
 
+      // 氮氣加速槽狀態更新
+      const nitroPct = clamp(localRacer.nitro, 0, 100);
+      nitroBarFillEl.style.width = `${nitroPct.toFixed(0)}%`;
+      if (localRacer.isNitro) {
+        nitroStatusBadgeEl.textContent = "氮氣噴射中！";
+        nitroStatusBadgeEl.className = "active";
+        nitroBarFillEl.style.background = "linear-gradient(90deg, #38bdf8 0%, #c084fc 55%, #fde047 100%)";
+      } else if (nitroPct >= 99) {
+        nitroStatusBadgeEl.textContent = "MAX 100%";
+        nitroStatusBadgeEl.className = "active";
+        nitroBarFillEl.style.background = "linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #c084fc 100%)";
+      } else {
+        nitroStatusBadgeEl.textContent = `${Math.round(nitroPct)}%`;
+        nitroStatusBadgeEl.className = "";
+        nitroBarFillEl.style.background = "linear-gradient(90deg, #38bdf8 0%, #818cf8 55%, #c084fc 100%)";
+      }
+
       const cpInLap = localRacer.finished
         ? NUM_CHECKPOINTS
         : (localRacer.nextCheckpoint === 0 ? NUM_CHECKPOINTS - 1 : localRacer.nextCheckpoint - 1);
@@ -3535,9 +3785,9 @@
       r.netTargetX = st.x;
       r.netTargetZ = st.z;
       r.netTargetYaw = st.yaw;
-      r.netTargetDriftAngle = st.driftAngle || 0;
       r.netTargetSpeed = st.speed || 0;
       r.netTargetBoostTier = st.boostTier || 0;
+      r.netTargetNitro = !!st.isNitro;
       r.lap = st.lap || r.lap;
       r.completedCheckpoints = st.completedCheckpoints ?? r.completedCheckpoints;
       r.progressScore = st.progressScore ?? r.progressScore;
@@ -3687,9 +3937,9 @@
         x: localRacer.x,
         z: localRacer.z,
         yaw: localRacer.yaw,
-        driftAngle: localRacer.driftAngle,
         speed: localRacer.speed,
         boostTier: localRacer.boostTimer > 0 ? localRacer.boostTier : 0,
+        isNitro: localRacer.isNitro,
         lap: localRacer.lap,
         completedCheckpoints: localRacer.completedCheckpoints,
         progressScore: localRacer.progressScore,
@@ -3703,9 +3953,9 @@
           x: r.type === "remote" ? r.netTargetX : r.x,
           z: r.type === "remote" ? r.netTargetZ : r.z,
           yaw: r.type === "remote" ? r.netTargetYaw : r.yaw,
-          driftAngle: r.type === "remote" ? r.netTargetDriftAngle : r.driftAngle,
           speed: r.type === "remote" ? r.netTargetSpeed : r.speed,
           boostTier: r.type === "remote" ? r.netTargetBoostTier : (r.boostTimer > 0 ? r.boostTier : 0),
+          isNitro: r.type === "remote" ? r.netTargetNitro : r.isNitro,
           lap: r.lap,
           completedCheckpoints: r.completedCheckpoints,
           progressScore: r.progressScore,
@@ -3980,7 +4230,8 @@
           throttle: keys.up,
           brake: keys.down,
           steer: steerInput,
-          drift: keys.drift
+          drift: keys.drift,
+          nitro: keys.nitro
         };
 
         if (localRacer) {
@@ -4017,7 +4268,6 @@
               r.x += (r.netTargetX - r.x) * netLerp;
               r.z += (r.netTargetZ - r.z) * netLerp;
               r.yaw = lerpAngle(r.yaw, r.netTargetYaw, netLerp);
-              r.driftAngle += (r.netTargetDriftAngle - r.driftAngle) * netLerp;
               r.speed += (r.netTargetSpeed - r.speed) * netLerp;
               r.wheelSpin += r.speed * dt * 1.85;
             }
@@ -4043,7 +4293,7 @@
         }
       } else if (raceState === "finished") {
         if (localRacer) {
-          stepRacerPhysics(localRacer, { throttle: false, brake: false, steer: 0, drift: false }, dt, 1.0);
+          stepRacerPhysics(localRacer, { throttle: false, brake: false, steer: 0, drift: false, nitro: false }, dt, 1.0);
         }
         if (gameMode === "ai") {
           let anyAiUpdated = false;
@@ -4054,7 +4304,7 @@
               const done = stepRacerPhysics(r, aiInput, dt, r.aiSpeedScale);
               if (done) anyAiUpdated = true;
             } else {
-              stepRacerPhysics(r, { throttle: false, brake: false, steer: 0, drift: false }, dt, r.aiSpeedScale);
+              stepRacerPhysics(r, { throttle: false, brake: false, steer: 0, drift: false, nitro: false }, dt, r.aiSpeedScale);
             }
           }
           if (anyAiUpdated) refreshResultTable();
@@ -4066,7 +4316,6 @@
               r.x += (r.netTargetX - r.x) * netLerp;
               r.z += (r.netTargetZ - r.z) * netLerp;
               r.yaw = lerpAngle(r.yaw, r.netTargetYaw, netLerp);
-              r.driftAngle += (r.netTargetDriftAngle - r.driftAngle) * netLerp;
               r.speed += (r.netTargetSpeed - r.speed) * netLerp;
               r.wheelSpin += r.speed * dt * 1.85;
             }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>天際競速 V2 — 3D 科幻載具競速</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Cpolygon points='32,8 52,50 32,40 12,50' fill='%2338bdf8'/%3E%3Cpolygon points='32,16 40,42 32,37 24,42' fill='%23f8fafc'/%3E%3C/svg%3E" />
+  <title>天際賽車 V3 — 3D 未來科技甩尾賽車</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Crect x='20' y='10' width='24' height='44' rx='8' fill='%2338bdf8'/%3E%3Crect x='13' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='13' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='25' y='22' width='14' height='16' rx='4' fill='%230f172a'/%3E%3C/svg%3E" />
   <style>
     * {
       box-sizing: border-box;
@@ -86,7 +86,7 @@
       width: 148px;
       height: 148px;
       border-radius: 10px;
-      background: rgba(7, 13, 26, 0.8);
+      background: rgba(7, 13, 26, 0.82);
     }
 
     #hud-cp-line {
@@ -100,7 +100,7 @@
       bottom: 20px;
       right: 20px;
       padding: 14px 24px;
-      min-width: 225px;
+      min-width: 245px;
       text-align: right;
     }
 
@@ -146,6 +146,55 @@
       background: linear-gradient(90deg, #38bdf8 0%, #22d3ee 60%, #fde047 100%);
       border-radius: 999px;
       transition: width 0.05s linear;
+    }
+
+    /* 甩尾集氣條 */
+    #drift-meter-wrap {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      text-align: left;
+    }
+
+    #drift-meter-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 14px;
+      font-weight: 800;
+      color: #cbd5e1;
+      margin-bottom: 5px;
+    }
+
+    #drift-status-badge {
+      color: #94a3b8;
+    }
+
+    #drift-status-badge.tier1 {
+      color: #38bdf8;
+    }
+
+    #drift-status-badge.tier2 {
+      color: #fde047;
+    }
+
+    #drift-status-badge.boosting {
+      color: #fb923c;
+    }
+
+    #drift-bar-track {
+      width: 100%;
+      height: 9px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #drift-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #94a3b8;
+      border-radius: 999px;
     }
 
     #hud-banners {
@@ -229,7 +278,7 @@
       background: rgba(11, 20, 38, 0.95);
       border: 2px solid #38bdf8;
       border-radius: 20px;
-      padding: 26px 30px;
+      padding: 24px 28px;
       color: #ffffff;
       box-shadow: 0 24px 64px rgba(5, 10, 22, 0.58);
     }
@@ -252,11 +301,11 @@
       color: #7dd3fc;
       font-size: 14px;
       font-weight: 800;
-      letter-spacing: 0.1em;
+      letter-spacing: 0.08em;
     }
 
     h1 {
-      font-size: clamp(32px, 4.4vw, 44px);
+      font-size: clamp(30px, 4.2vw, 42px);
       font-weight: 900;
       letter-spacing: 0.05em;
       color: #ffffff;
@@ -266,15 +315,15 @@
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(148, 163, 184, 0.28);
       border-radius: 14px;
-      padding: 14px 18px;
-      margin-bottom: 14px;
+      padding: 13px 16px;
+      margin-bottom: 13px;
     }
 
     .section-title {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 900;
       color: #fde047;
-      margin-bottom: 10px;
+      margin-bottom: 9px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -283,12 +332,11 @@
     }
 
     .section-hint {
-      font-size: 15px;
+      font-size: 14px;
       font-weight: 700;
       color: #93c5fd;
     }
 
-    /* 車款與地圖選擇卡片 */
     .picker-grid-4 {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -303,7 +351,7 @@
 
     .choice-card {
       text-align: left;
-      padding: 12px 14px;
+      padding: 11px 13px;
       border-radius: 12px;
       border: 2px solid rgba(148, 163, 184, 0.35);
       background: rgba(15, 28, 52, 0.9);
@@ -324,27 +372,26 @@
     }
 
     .choice-name {
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 900;
       color: #ffffff;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
 
     .choice-tag {
       font-size: 14px;
       font-weight: 800;
       color: #7dd3fc;
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
 
     .choice-desc {
-      font-size: 14px;
+      font-size: 13px;
       font-weight: 600;
       color: #cbd5e1;
       line-height: 1.4;
     }
 
-    /* 難度／速度／電腦數切換列 */
     .settings-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
@@ -352,7 +399,7 @@
     }
 
     .setting-label {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 800;
       color: #e0f2fe;
       margin-bottom: 6px;
@@ -365,12 +412,12 @@
 
     .pill-btn {
       flex: 1;
-      padding: 9px 10px;
+      padding: 8px 9px;
       border-radius: 10px;
       border: 2px solid rgba(148, 163, 184, 0.35);
       background: rgba(15, 28, 52, 0.9);
       color: #e2e8f0;
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 900;
       cursor: pointer;
       transition: all 0.12s ease;
@@ -386,11 +433,10 @@
       color: #ffffff;
     }
 
-    /* 操作說明列 */
     .controls-compact {
       display: flex;
       flex-wrap: wrap;
-      gap: 10px 22px;
+      gap: 10px 20px;
       font-size: 17px;
       font-weight: 800;
       color: #f8fafc;
@@ -409,6 +455,12 @@
       font-size: 15px;
       text-align: center;
       box-shadow: 0 2px 0 #94a3b8;
+    }
+
+    .key-pill.drift-pill {
+      background: #fde047;
+      color: #0b1426;
+      box-shadow: 0 2px 0 #ca8a04;
     }
 
     .rules-mini {
@@ -430,7 +482,7 @@
       padding: 15px 22px;
       border: none;
       border-radius: 14px;
-      font-size: 23px;
+      font-size: 22px;
       font-weight: 900;
       letter-spacing: 0.04em;
       cursor: pointer;
@@ -472,8 +524,8 @@
 
     .btn-small {
       flex: 0 0 auto;
-      padding: 11px 18px;
-      font-size: 18px;
+      padding: 10px 18px;
+      font-size: 17px;
     }
 
     /* ===== 多人連線大廳 ===== */
@@ -483,11 +535,11 @@
       background: rgba(15, 28, 52, 0.96);
       border: 2px solid #f97316;
       border-radius: 14px;
-      padding: 18px 20px;
+      padding: 16px 18px;
     }
 
     .mp-title {
-      font-size: 22px;
+      font-size: 21px;
       font-weight: 900;
       color: #fdba74;
       margin-bottom: 10px;
@@ -498,7 +550,7 @@
       flex-wrap: wrap;
       gap: 10px;
       align-items: center;
-      margin-bottom: 12px;
+      margin-bottom: 11px;
     }
 
     .mp-input {
@@ -507,7 +559,7 @@
       border: 2px solid #64748b;
       background: #ffffff;
       color: #0b1426;
-      font-size: 19px;
+      font-size: 18px;
       font-weight: 800;
       outline: none;
       user-select: text;
@@ -542,14 +594,14 @@
     }
 
     #mp-room-code-value {
-      font-size: 32px;
+      font-size: 30px;
       font-weight: 900;
       letter-spacing: 0.2em;
       color: #fde047;
     }
 
     #mp-status {
-      font-size: 17px;
+      font-size: 16px;
       font-weight: 700;
       color: #bae6fd;
       margin-bottom: 10px;
@@ -567,7 +619,7 @@
       padding: 9px 14px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.08);
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 800;
       display: flex;
       align-items: center;
@@ -588,7 +640,7 @@
     }
 
     #result-headline {
-      font-size: clamp(34px, 5.5vw, 52px);
+      font-size: clamp(34px, 5.5vw, 50px);
       font-weight: 900;
       margin-bottom: 6px;
     }
@@ -714,16 +766,24 @@
       <div id="banner-info" class="hud-warning"></div>
     </div>
 
-    <!-- 左下角即時小地圖（幫助預判前方彎道與 12 台對手位置） -->
+    <!-- 左下角即時小地圖 -->
     <div id="hud-bottom-left" class="hud-panel">
       <canvas id="minimap-canvas" width="160" height="160"></canvas>
       <div id="hud-cp-line">檢查點：<span id="hud-cp-text">0 / 8</span></div>
     </div>
 
+    <!-- 右下角車速＋甩尾集氣儀表 -->
     <div id="hud-bottom-right" class="hud-panel">
-      <div class="hud-label">目前速度</div>
+      <div class="hud-label">車速</div>
       <div class="hud-value"><span id="hud-speed">0</span><span class="hud-unit">km/h</span></div>
       <div id="speed-bar-track"><div id="speed-bar-fill"></div></div>
+      <div id="drift-meter-wrap">
+        <div id="drift-meter-header">
+          <span>甩尾集氣（按住空白鍵）</span>
+          <span id="drift-status-badge">待命</span>
+        </div>
+        <div id="drift-bar-track"><div id="drift-bar-fill"></div></div>
+      </div>
     </div>
   </div>
 
@@ -736,15 +796,15 @@
   <div id="start-screen" class="screen-overlay">
     <div class="card">
       <div class="header-row">
-        <h1>天際競速 V2</h1>
-        <span class="game-badge">4 款科幻載具 · 3 張高架賽道 · 最多 12 台電腦</span>
+        <h1>天際賽車 V3</h1>
+        <span class="game-badge">4 款未來賽車 · 甩尾加速 · 3 張賽道 · 12 台電腦</span>
       </div>
 
-      <!-- 1. 選擇載具 -->
+      <!-- 1. 選擇賽車 -->
       <div class="section-block">
         <div class="section-title">
-          <span>選擇載具</span>
-          <span class="section-hint">點選會即時切換背景 3D 載具</span>
+          <span>選擇賽車</span>
+          <span class="section-hint">點選會即時切換背景 3D 賽車</span>
         </div>
         <div id="vehicle-picker" class="picker-grid-4"></div>
       </div>
@@ -790,21 +850,23 @@
         </div>
       </div>
 
-      <!-- 4. 操作說明 -->
+      <!-- 4. 操作說明（含甩尾教學） -->
       <div class="section-block">
         <div class="controls-compact">
           <div><span class="key-pill">↑</span><span class="key-pill">W</span>加速</div>
           <div><span class="key-pill">↓</span><span class="key-pill">S</span>煞車／倒車</div>
           <div><span class="key-pill">←</span><span class="key-pill">A</span>左轉</div>
           <div><span class="key-pill">→</span><span class="key-pill">D</span>右轉</div>
+          <div><span class="key-pill drift-pill">空白鍵</span><span class="key-pill drift-pill">Shift</span>甩尾過彎＋集氣加速</div>
         </div>
         <div class="rules-mini">
-          最快依序通過檢查點跑完 <strong><span id="rule-laps-text">3</span> 圈</strong>獲勝；開出深色主賽道會減速、靜止無法原地轉彎，左下角小地圖可提早看清彎道。
+          • <strong>甩尾技巧</strong>：過彎時按住<strong>空白鍵</strong>（或 Shift）＋方向鍵即可滑行甩尾，輪胎火花變<strong>藍色→金色</strong>後放開就能觸發<strong>出彎衝刺加速</strong>！<br />
+          • 最快依序通過檢查點跑完 <strong><span id="rule-laps-text">3</span> 圈</strong>獲勝；開出深色主賽道會減速、靜止無法原地轉彎。
         </div>
       </div>
 
       <div id="main-mode-buttons" class="btn-row">
-        <button id="btn-start-ai" class="btn btn-primary" type="button">開始單人比賽（對戰 12 台電腦）</button>
+        <button id="btn-start-ai" class="btn btn-primary" type="button">開始單人比賽（12 台電腦 · 普通）</button>
         <button id="btn-open-mp" class="btn btn-secondary" type="button">多人連線對戰</button>
       </div>
 
@@ -813,7 +875,7 @@
         <div class="mp-title">多人連線對戰大廳（2 ～ 4 人，房主決定地圖與速度）</div>
         <div class="mp-row">
           <label for="mp-name-input" style="font-size: 18px; font-weight: 800;">你的暱稱：</label>
-          <input id="mp-name-input" class="mp-input" type="text" maxlength="10" value="戰機駕駛" />
+          <input id="mp-name-input" class="mp-input" type="text" maxlength="10" value="賽車手" />
         </div>
 
         <div id="mp-choice-row" class="mp-row">
@@ -845,7 +907,7 @@
   <div id="result-screen" class="screen-overlay">
     <div class="card">
       <div class="game-badge" style="margin-bottom: 10px;">比賽結束 · RACE RESULT</div>
-      <div id="result-headline" class="headline-win">恭喜獲勝！</div>
+      <div id="result-headline" class="headline-win">恭喜奪冠！</div>
       <div id="result-subtext">你率先跑完 3 圈！</div>
 
       <div class="result-table-wrap">
@@ -853,8 +915,8 @@
           <thead>
             <tr>
               <th>名次</th>
-              <th>駕駛員</th>
-              <th>載具</th>
+              <th>車手</th>
+              <th>賽車</th>
               <th>狀態 ／ 總時間</th>
             </tr>
           </thead>
@@ -882,22 +944,22 @@
 
   <script>
     // =========================================================================
-    // 【遊戲設定區】想微調基礎手感、出界懲罰或圈數，直接修改下方數字即可！
+    // 【遊戲設定區】想微調車速、轉向、甩尾或圈數，直接修改下方數字即可！
     // =========================================================================
     const GAME_CONFIG = {
-      // 1. 最高車速（標準模式基準）：載具在主賽道上的最高速度（單位：遊戲距離／秒）
-      //    建議範圍：45 ～ 85（已從第一版的 92 下調為 62，過彎更穩、好操控）
+      // 1. 最高車速（標準模式基準）：賽車在主賽道上的最高速度（單位：遊戲距離／秒）
+      //    建議範圍：45 ～ 85（預設 62，穩定好控制）
       maxSpeed: 62,
 
-      // 2. 加速度：按住前進鍵時，速度平滑爬升的快慢（單位：遊戲距離／秒²）
+      // 2. 加速度：按住前進鍵時，車速平滑爬升的快慢（單位：遊戲距離／秒²）
       //    建議範圍：14 ～ 40（數字越小起步越溫和，越大加速越快）
-      acceleration: 22,
+      acceleration: 23,
 
-      // 3. 轉彎速度：按左右鍵時的基礎轉向速度（單位：弧度／秒）
-      //    建議範圍：1.2 ～ 2.3（搭配柔順轉向過濾，預設 1.65 穩定又好過急彎）
+      // 3. 轉彎速度：一般行駛按左右鍵時的基礎轉向速度（單位：弧度／秒）
+      //    建議範圍：1.2 ～ 2.3（預設 1.65，搭配甩尾輕鬆征服各種急彎）
       turnSpeed: 1.65,
 
-      // 4. 出界減速：開出主賽道（偏到兩側安全平台）後，最高速度剩原本的幾倍
+      // 4. 出界減速：開出深色主賽道後，最高速度會降到原本的幾倍
       //    建議範圍：0.35 ～ 0.70（0.48 代表剩 48% 速度，開回賽道立刻恢復全速）
       offTrackSpeedRatio: 0.48,
 
@@ -905,11 +967,18 @@
       //    建議範圍：1 ～ 5（預設 3 圈）
       totalLaps: 3,
 
-      // --- 以下為進階微調參數（平常可維持預設） ---
-      // 煞車力道：按住煞車時減速快慢（建議範圍：35 ～ 80）
-      brakeForce: 54,
+      // --- 以下為甩尾與進階手感微調（平常可維持預設） ---
+      // 甩尾轉彎倍率：按住空白鍵甩尾時，向內切彎的轉向靈活度倍率（建議範圍：1.15 ～ 1.60）
+      driftTurnBoost: 1.38,
 
-      // 放開按鍵的自然減速：滑行慢慢停下來的阻力（建議範圍：0.5 ～ 1.6）
+      // 甩尾出彎加速倍率：一段藍焰／二段金焰衝刺的極速加成（建議範圍：1.12 ～ 1.35）
+      driftBoostTier1: 1.18,
+      driftBoostTier2: 1.28,
+
+      // 煞車力道：按住煞車鍵減速的快慢（建議範圍：35 ～ 80）
+      brakeForce: 56,
+
+      // 放開按鍵的自然減速：滑行停下來的阻力（建議範圍：0.5 ～ 1.6）
       coastDrag: 0.92,
 
       // 預設電腦對手數量（可在開始畫面直接切換 1 / 6 / 12 台）
@@ -927,7 +996,7 @@
     }
 
     // =========================================================================
-    // 難度、速度預設、4 款科幻載具、3 張賽道地圖定義
+    // 難度、速度預設、4 款未來科技賽車、3 張賽道地圖定義
     // =========================================================================
     const DIFFICULTY_PRESETS = {
       easy:   { label: "簡單", aiRatio: 0.72, cornerFactor: 0.90 },
@@ -943,43 +1012,47 @@
 
     const VEHICLE_DEFS = [
       {
-        id: "interceptor",
-        name: "天穹戰機",
-        tag: "平衡懸浮型",
-        desc: "經典三角翼戰機，極速與過彎最均衡，新手老手都順手。",
+        id: "formula",
+        name: "極光方程式",
+        tag: "平衡 F1 賽車",
+        desc: "開放式寬胎＋前後大擾流翼，極速、抓地與甩尾最均衡。",
         speedMult: 1.00,
-        accelMult: 1.00,
-        turnMult: 1.00,
+        accelMult: 1.02,
+        turnMult: 1.02,
+        driftChargeMult: 1.00,
         offTrackBonus: 0.00
       },
       {
-        id: "hypercar",
-        name: "疾風概念車",
-        tag: "靈活過彎型",
-        desc: "低重心磁浮跑車＋大尾翼，轉向最靈敏、加速快，過急彎超輕鬆。",
+        id: "supercar",
+        name: "疾風超跑",
+        tag: "靈活甩尾王者",
+        desc: "低重心寬體 GT 超跑，過彎最銳利、甩尾集氣最快、出彎最爽快。",
         speedMult: 0.98,
-        accelMult: 1.08,
-        turnMult: 1.15,
+        accelMult: 1.07,
+        turnMult: 1.13,
+        driftChargeMult: 1.22,
         offTrackBonus: 0.00
       },
       {
-        id: "hovertank",
-        name: "雷霆重裝車",
+        id: "rally",
+        name: "雷霆拉力車",
         tag: "穩定抗出界型",
-        desc: "雙體重裝懸浮車，路線最穩，開出賽道時減速懲罰特別小。",
-        speedMult: 0.95,
-        accelMult: 0.96,
-        turnMult: 0.95,
+        desc: "寬輪拱科技拉力賽車，車身最穩、開出賽道時減速懲罰特別小。",
+        speedMult: 0.96,
+        accelMult: 0.98,
+        turnMult: 0.98,
+        driftChargeMult: 1.08,
         offTrackBonus: 0.16
       },
       {
-        id: "twinstrike",
-        name: "星梭雙體機",
-        tag: "極速推進型",
-        desc: "雙浮筒三噴嘴競速機，直道極速最高，適合長直道超車。",
+        id: "proto",
+        name: "星穹原型車",
+        tag: "極速耐力超跑",
+        desc: "長尾低風阻原型賽車＋背鰭穩定翼，直道極速最高、加速後勁強。",
         speedMult: 1.07,
-        accelMult: 0.93,
-        turnMult: 0.93,
+        accelMult: 0.94,
+        turnMult: 0.94,
+        driftChargeMult: 0.95,
         offTrackBonus: 0.00
       }
     ];
@@ -989,7 +1062,7 @@
         id: "silver",
         name: "白銀高空測試場",
         tag: "平衡綜合賽道",
-        desc: "明亮白銀科技高架，包含長直道、高速大彎與終段急彎。",
+        desc: "明亮白銀科技高架，包含長直道、高速大彎與終段甩尾急彎。",
         skyColor: 0xdceaf7,
         fogNear: 260,
         fogFar: 980,
@@ -1011,7 +1084,7 @@
         id: "coastal",
         name: "海岸太陽能環道",
         tag: "寬敞高速大彎（最好開）",
-        desc: "海上陽光白銀環道，全是流暢大弧度彎道，視野開闊最順手。",
+        desc: "海上陽光白銀環道，大弧度高速彎非常適合長距離集氣甩尾。",
         skyColor: 0xcbeeff,
         fogNear: 280,
         fogFar: 1050,
@@ -1031,8 +1104,8 @@
       {
         id: "alpine",
         name: "雪峰極光高架道",
-        tag: "逆時針技術挑戰",
-        desc: "純白雪山高原高架橋，向左起彎搭配連續 S 彎與技術急彎。",
+        tag: "逆時針連續甩尾挑戰",
+        desc: "純白雪山高原高架橋，向左起彎搭配連續 S 彎與技術髮夾彎。",
         skyColor: 0xe6effa,
         fogNear: 250,
         fogFar: 940,
@@ -1052,39 +1125,42 @@
       }
     ];
 
-    const TRACK_HALF_WIDTH = 16;          // 主賽道寬 32 單位（比 V1 更寬，輕鬆並排 6～7 台載具）
-    const SAFETY_APRON_HALF_WIDTH = 27;   // 兩側白銀安全平台外緣半寬
-    const TRACK_SAMPLES_COUNT = 440;      // 賽道取樣解析度
-    const NUM_CHECKPOINTS = 8;            // 8 個依序檢查點（0 = 起終點線）
-    const DISPLAY_KMH_FACTOR = 3.2;       // 內部速度換算為畫面 km/h
+    const TRACK_HALF_WIDTH = 16;          // 主賽道寬 32 單位（可並排 6～7 台賽車）
+    const SAFETY_APRON_HALF_WIDTH = 27;   // 外側安全緩衝區半寬
+    const TRACK_SAMPLES_COUNT = 440;
+    const NUM_CHECKPOINTS = 8;
+    const DISPLAY_KMH_FACTOR = 3.2;
 
-    // 13 組鮮明載具塗裝（玩家 1 組＋12 台電腦各有專屬顏色與代號）
+    const DRIFT_TIER1_TIME = 0.65;        // 甩尾集氣 0.65 秒 → 一段藍焰加速
+    const DRIFT_TIER2_TIME = 1.45;        // 甩尾集氣 1.45 秒 → 二段金焰超級加速
+
+    // 13 組鮮明現代賽車塗裝（玩家 1 組＋12 台電腦各有專屬配色與車手代號）
     const RACER_THEMES = [
-      { body: 0xf8fafc, accent: 0x0284c7, glow: 0x38bdf8, css: "#38bdf8" }, // 玩家：亮天藍
-      { body: 0xe2e8f0, accent: 0xea580c, glow: 0xfb923c, css: "#fb923c" }, // 橘焰
-      { body: 0xf1f5f9, accent: 0x059669, glow: 0x34d399, css: "#34d399" }, // 翠嵐
+      { body: 0xf8fafc, accent: 0x0284c7, glow: 0x38bdf8, css: "#38bdf8" }, // 玩家：白銀科技藍
+      { body: 0xf8fafc, accent: 0xea580c, glow: 0xfb923c, css: "#fb923c" }, // 赤焰
+      { body: 0xf1f5f9, accent: 0x059669, glow: 0x34d399, css: "#34d399" }, // 翠影
       { body: 0xf1f5f9, accent: 0x9333ea, glow: 0xc084fc, css: "#c084fc" }, // 紫電
-      { body: 0xe2e8f0, accent: 0xdc2626, glow: 0xf87171, css: "#f87171" }, // 赤鷹
-      { body: 0xf8fafc, accent: 0xd97706, glow: 0xfbbf24, css: "#fbbf24" }, // 金隼
+      { body: 0xf8fafc, accent: 0xdc2626, glow: 0xf87171, css: "#f87171" }, // 烈紅
+      { body: 0xf8fafc, accent: 0xd97706, glow: 0xfbbf24, css: "#fbbf24" }, // 金箭
       { body: 0xe2e8f0, accent: 0x0d9488, glow: 0x2dd4bf, css: "#2dd4bf" }, // 碧浪
-      { body: 0xf1f5f9, accent: 0xdb2777, glow: 0xf472b6, css: "#f472b6" }, // 緋櫻
+      { body: 0xf1f5f9, accent: 0xdb2777, glow: 0xf472b6, css: "#f472b6" }, // 緋光
       { body: 0xe2e8f0, accent: 0x4f46e5, glow: 0x818cf8, css: "#818cf8" }, // 星藍
       { body: 0xf8fafc, accent: 0x65a30d, glow: 0xa3e635, css: "#a3e635" }, // 霓綠
       { body: 0xe2e8f0, accent: 0x0891b2, glow: 0x22d3ee, css: "#22d3ee" }, // 極光
-      { body: 0xf1f5f9, accent: 0xe11d48, glow: 0xfb7185, css: "#fb7185" }, // 烈焰
+      { body: 0xf1f5f9, accent: 0xe11d48, glow: 0xfb7185, css: "#fb7185" }, // 紅蓮
       { body: 0xe2e8f0, accent: 0x2563eb, glow: 0x60a5fa, css: "#60a5fa" }  // 蒼穹
     ];
 
     const AI_CALLSIGNS = [
-      "赤焰-01", "翠嵐-02", "紫電-03", "烈鷹-04",
-      "金隼-05", "碧浪-06", "緋影-07", "星藍-08",
-      "霓風-09", "極光-10", "曙光-11", "蒼穹-12"
+      "赤焰-01", "翠影-02", "紫電-03", "烈紅-04",
+      "金箭-05", "碧浪-06", "緋光-07", "星藍-08",
+      "霓綠-09", "極光-10", "紅蓮-11", "蒼穹-12"
     ];
 
     // =========================================================================
-    // 玩家目前選擇（載具、地圖、難度、速度、電腦數量）
+    // 玩家目前選擇
     // =========================================================================
-    let selectedVehicleId = "interceptor";
+    let selectedVehicleId = "formula";
     let selectedMapId = "silver";
     let selectedDifficulty = "normal";
     let selectedSpeedPreset = "standard";
@@ -1109,6 +1185,8 @@
     const hudSpeedEl = document.getElementById("hud-speed");
     const hudCpTextEl = document.getElementById("hud-cp-text");
     const speedBarFillEl = document.getElementById("speed-bar-fill");
+    const driftStatusBadgeEl = document.getElementById("drift-status-badge");
+    const driftBarFillEl = document.getElementById("drift-bar-fill");
     const warnOfftrackEl = document.getElementById("warn-offtrack");
     const warnWrongwayEl = document.getElementById("warn-wrongway");
     const bannerInfoEl = document.getElementById("banner-info");
@@ -1196,15 +1274,16 @@
     }
 
     // =========================================================================
-    // 鍵盤輸入管理（防止方向鍵與空白鍵捲動網頁）
+    // 鍵盤輸入管理（含甩尾鍵 Space / Shift，並阻止方向鍵與空白鍵捲動網頁）
     // =========================================================================
-    const keys = { up: false, down: false, left: false, right: false };
+    const keys = { up: false, down: false, left: false, right: false, drift: false };
 
     function clearKeys() {
       keys.up = false;
       keys.down = false;
       keys.left = false;
       keys.right = false;
+      keys.drift = false;
     }
 
     function isTypingInInput(e) {
@@ -1222,6 +1301,7 @@
       if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = true;
       if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
       if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.drift = true;
     }, { passive: false });
 
     window.addEventListener("keyup", (e) => {
@@ -1229,6 +1309,7 @@
       if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = false;
       if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
       if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+      if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.drift = false;
     });
 
     window.addEventListener("blur", clearKeys);
@@ -1240,8 +1321,9 @@
     scene.background = new THREE.Color(0xdceaf7);
     scene.fog = new THREE.Fog(0xdceaf7, 260, 980);
 
+    const BASE_FOV = 60;
     const camera = new THREE.PerspectiveCamera(
-      60,
+      BASE_FOV,
       window.innerWidth / window.innerHeight,
       0.5,
       1500
@@ -1272,6 +1354,106 @@
     });
 
     // =========================================================================
+    // 輕量級甩尾特效池：輪胎胎痕（Skid Marks）＋白煙／藍金火花粒子（固定池，零卡頓）
+    // =========================================================================
+    const MAX_SKID_MARKS = 140;
+    const skidPool = [];
+    let skidCursor = 0;
+
+    const skidGeo = new THREE.PlaneGeometry(0.55, 2.2);
+    const skidMat = new THREE.MeshBasicMaterial({
+      color: 0x0f172a,
+      transparent: true,
+      opacity: 0.48,
+      depthWrite: false
+    });
+
+    for (let i = 0; i < MAX_SKID_MARKS; i++) {
+      const m = new THREE.Mesh(skidGeo, skidMat);
+      m.rotation.order = "YXZ";
+      m.rotation.x = -Math.PI / 2;
+      m.visible = false;
+      scene.add(m);
+      skidPool.push(m);
+    }
+
+    function spawnSkidMark(x, z, yaw) {
+      const m = skidPool[skidCursor];
+      skidCursor = (skidCursor + 1) % MAX_SKID_MARKS;
+      m.position.set(x, 0.05, z);
+      m.rotation.y = yaw;
+      m.visible = true;
+    }
+
+    const MAX_DRIFT_PARTICLES = 72;
+    const particlePool = [];
+    let particleCursor = 0;
+    const particleGeo = new THREE.BoxGeometry(0.42, 0.42, 0.42);
+
+    for (let i = 0; i < MAX_DRIFT_PARTICLES; i++) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0xe2e8f0, transparent: true, opacity: 0.85 });
+      const mesh = new THREE.Mesh(particleGeo, mat);
+      mesh.visible = false;
+      scene.add(mesh);
+      particlePool.push({
+        mesh,
+        mat,
+        life: 0,
+        maxLife: 0.35,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        scaleStart: 1
+      });
+    }
+
+    function spawnDriftParticle(x, y, z, vx, vy, vz, colorHex, maxLife, scaleStart) {
+      const p = particlePool[particleCursor];
+      particleCursor = (particleCursor + 1) % MAX_DRIFT_PARTICLES;
+      p.mesh.position.set(x, y, z);
+      p.mesh.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+      p.mat.color.setHex(colorHex);
+      p.mat.opacity = 0.85;
+      p.vx = vx;
+      p.vy = vy;
+      p.vz = vz;
+      p.life = maxLife;
+      p.maxLife = maxLife;
+      p.scaleStart = scaleStart;
+      p.mesh.scale.setScalar(scaleStart);
+      p.mesh.visible = true;
+    }
+
+    function updateDriftParticles(dt) {
+      for (const p of particlePool) {
+        if (p.life <= 0) continue;
+        p.life -= dt;
+        if (p.life <= 0) {
+          p.mesh.visible = false;
+          continue;
+        }
+        const ratio = p.life / p.maxLife;
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.vy -= 4.5 * dt;
+        if (p.mesh.position.y < 0.15) p.mesh.position.y = 0.15;
+        p.mesh.scale.setScalar(p.scaleStart * (0.4 + (1 - ratio) * 1.1));
+        p.mat.opacity = ratio * 0.82;
+      }
+    }
+
+    function clearDriftEffects() {
+      for (const m of skidPool) m.visible = false;
+      skidCursor = 0;
+      for (const p of particlePool) {
+        p.life = 0;
+        p.mesh.visible = false;
+      }
+      particleCursor = 0;
+    }
+
+    // =========================================================================
     // 程式產生貼圖（無外部圖片，依地圖切換風格）
     // =========================================================================
     function createRoadTexture(mapDef) {
@@ -1292,17 +1474,16 @@
         ctx.stroke();
       }
 
-      // 兩側高亮導引邊線
+      // 兩側賽道高亮紅白／科技邊線
       ctx.fillStyle = mapDef.roadEdge;
       ctx.fillRect(8, 0, 16, 512);
       ctx.fillRect(488, 0, 16, 512);
 
-      // 內側白色細輔助線
-      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
       ctx.fillRect(34, 0, 5, 512);
       ctx.fillRect(473, 0, 5, 512);
 
-      // 中央虛線＋前進方向箭頭
+      // 中央賽道方向虛線與箭頭
       ctx.fillStyle = "rgba(186, 230, 253, 0.34)";
       ctx.fillRect(252, 24, 8, 140);
       ctx.fillRect(252, 285, 8, 140);
@@ -1477,13 +1658,13 @@
       tex.encoding = THREE.sRGBEncoding;
       const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
       const sprite = new THREE.Sprite(mat);
-      sprite.scale.set(7.8, 2.0, 1);
-      sprite.position.set(0, 4.2, 0);
+      sprite.scale.set(7.6, 1.95, 1);
+      sprite.position.set(0, 3.6, 0);
       return sprite;
     }
 
     // =========================================================================
-    // 動態賽道與地圖切換系統（3 張完全不同地圖）
+    // 動態賽道與地圖切換系統（3 張完全不同賽道）
     // =========================================================================
     const upVec = new THREE.Vector3(0, 1, 0);
     let worldGroup = null;
@@ -1516,7 +1697,6 @@
 
         if (i < count) {
           const base = i * 2;
-          // 頂面朝上（+Y）逆時針繞序：right × tangent = +Y
           indices.push(base, base + 1, base + 2);
           indices.push(base + 1, base + 3, base + 2);
         }
@@ -1555,7 +1735,6 @@
     }
 
     function addMapScenery(group, mapDef) {
-      // 根據地圖主題放置輕量低面數場景裝飾，且自動避開賽道安全距離
       const bldgWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.25 });
       const bldgGlassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.2, metalness: 0.6 });
       const bldgSilverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.4 });
@@ -1572,7 +1751,6 @@
         return true;
       }
 
-      // 依地圖範圍產生 18 個裝飾候選點
       const cx = (minimapBounds.minX + minimapBounds.maxX) / 2;
       const cz = (minimapBounds.minZ + minimapBounds.maxZ) / 2;
       const candidates = [
@@ -1599,7 +1777,6 @@
         if (!isFarFromTrack(x, z)) return;
 
         if (mapDef.sceneryTheme === "alpine") {
-          // 雪峰高原：幾何冰岩雪山
           const h = 75 + (idx % 4) * 28;
           const r = 42 + (idx % 3) * 14;
           const peakGroup = new THREE.Group();
@@ -1615,7 +1792,6 @@
 
           group.add(peakGroup);
         } else if (mapDef.sceneryTheme === "coastal") {
-          // 海岸太陽能：白色海上圓柱燈塔＋傾斜太陽能光電帆
           const towerGroup = new THREE.Group();
           towerGroup.position.set(x, -24, z);
 
@@ -1636,7 +1812,6 @@
 
           group.add(towerGroup);
         } else {
-          // 白銀科技測試場：現代極簡科技塔＋雷達球
           const w = 32 + (idx % 3) * 8;
           const h = 62 + (idx % 4) * 18;
           const bGroup = new THREE.Group();
@@ -1680,11 +1855,9 @@
       worldGroup = new THREE.Group();
       scene.add(worldGroup);
 
-      // 更新天空與霧效
       scene.background = new THREE.Color(currentMapDef.skyColor);
       scene.fog = new THREE.Fog(currentMapDef.skyColor, currentMapDef.fogNear, currentMapDef.fogFar);
 
-      // 建立封閉賽道曲線
       const ctrlPts = currentMapDef.points.map(([x, z]) => new THREE.Vector3(x, 0, z));
       trackCurve = new THREE.CatmullRomCurve3(ctrlPts, true, "catmullrom", 0.5);
       trackLength = trackCurve.getLength();
@@ -1710,7 +1883,6 @@
         trackSamples[i].turnAngle = Math.acos(clamp(prev.tangent.dot(next.tangent), -1, 1));
       }
 
-      // 建立 8 個依序檢查點
       checkpoints = [];
       for (let i = 0; i < NUM_CHECKPOINTS; i++) {
         const u = i / NUM_CHECKPOINTS;
@@ -1720,7 +1892,7 @@
         checkpoints.push({ index: i, u, pos, tangent, right });
       }
 
-      // 1. 下方地面（測試場／海面／雪原）
+      // 1. 下方地面
       const groundMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(2800, 2800),
         new THREE.MeshStandardMaterial({
@@ -1733,7 +1905,7 @@
       groundMesh.position.set((minX + maxX) / 2, -24, (minZ + maxZ) / 2);
       worldGroup.add(groundMesh);
 
-      // 2. 主賽道深色高對比路面（寬 32 單位）
+      // 2. 主賽道路面
       const roadMesh = new THREE.Mesh(
         buildRibbonGeometry(-TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.02, 1),
         new THREE.MeshStandardMaterial({
@@ -1744,7 +1916,7 @@
       );
       worldGroup.add(roadMesh);
 
-      // 3. 兩側明亮白銀安全平台
+      // 3. 兩側安全緩衝平台
       const apronMat = new THREE.MeshStandardMaterial({
         map: createApronTexture(currentMapDef),
         roughness: 0.45,
@@ -1755,7 +1927,7 @@
         new THREE.Mesh(buildRibbonGeometry(TRACK_HALF_WIDTH, SAFETY_APRON_HALF_WIDTH + 1.5, -0.06, 1), apronMat)
       );
 
-      // 4. 高架橋側牆與發光安全邊欄
+      // 4. 高架橋側牆與發光護欄
       const deckSideMat = new THREE.MeshStandardMaterial({
         color: 0x94a3b8,
         roughness: 0.4,
@@ -1804,7 +1976,7 @@
         }
       }
 
-      // 6. 起終點方格線＋科幻龍門架
+      // 6. 起終點方格線＋起終點龍門架
       const cp0 = checkpoints[0];
       const startYaw = Math.atan2(-cp0.tangent.x, -cp0.tangent.z);
 
@@ -1896,210 +2068,279 @@
         }
       }
 
-      // 8. 地圖專屬場景裝飾
       addMapScenery(worldGroup, currentMapDef);
     }
 
     // =========================================================================
-    // 4 款科幻載具 3D 模型（純 Three.js 基本形狀組合）
+    // 4 款貼地未來科技 3D 賽車模型（含 4 顆轉動輪胎、前輪轉向、煞車尾燈、渦輪尾焰）
     // =========================================================================
-    function createVehicleMesh(vehicleId, theme, labelText) {
+    const sharedTireGeo = new THREE.CylinderGeometry(0.5, 0.5, 0.44, 12);
+    const sharedHubGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.47, 8);
+    const sharedTireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.75, metalness: 0.15 });
+    const sharedHeadlightMat = new THREE.MeshBasicMaterial({ color: 0xf0f9ff });
+
+    function createRaceCarMesh(vehicleId, theme, labelText) {
       const root = new THREE.Group();
       const bodyGroup = new THREE.Group();
       root.add(bodyGroup);
 
-      const hullMat = new THREE.MeshStandardMaterial({ color: theme.body, roughness: 0.26, metalness: 0.42 });
-      const accentMat = new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.3, metalness: 0.35 });
+      const hullMat = new THREE.MeshStandardMaterial({ color: theme.body, roughness: 0.25, metalness: 0.45 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: theme.accent, roughness: 0.28, metalness: 0.38 });
       const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.35, metalness: 0.6 });
-      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.1, metalness: 0.9 });
-      const glowMat = new THREE.MeshBasicMaterial({ color: theme.glow });
+      const glassMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.08, metalness: 0.92 });
+      const hubMat = new THREE.MeshBasicMaterial({ color: theme.glow });
+      const taillightMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+      const boostFlameMat = new THREE.MeshBasicMaterial({ color: theme.glow, transparent: true, opacity: 0.9 });
 
-      const thrusters = [];
+      const frontWheelPivots = [];
+      const wheelSpinMeshes = [];
+      const boostFlames = [];
 
-      function addThruster(x, y, z, radius = 0.23, len = 1.5) {
-        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.1, radius * 1.35, 0.55, 8), darkMat);
-        nozzle.rotation.x = Math.PI / 2;
-        nozzle.position.set(x, y, z - 0.5);
-        bodyGroup.add(nozzle);
+      function addWheels(frontX, rearX, frontZ, rearZ, wheelScale = 1.0) {
+        const coords = [
+          { x: -frontX, z: frontZ, isFront: true },
+          { x:  frontX, z: frontZ, isFront: true },
+          { x: -rearX,  z: rearZ,  isFront: false },
+          { x:  rearX,  z: rearZ,  isFront: false }
+        ];
+        const radius = 0.5 * wheelScale;
 
-        const flame = new THREE.Mesh(new THREE.ConeGeometry(radius, len, 8), glowMat);
-        flame.rotation.x = Math.PI / 2;
-        flame.position.set(x, y, z + 0.35);
-        flame.userData.baseZ = z - 0.15;
-        bodyGroup.add(flame);
-        thrusters.push(flame);
+        for (const w of coords) {
+          const pivot = new THREE.Group();
+          pivot.position.set(w.x, radius, w.z);
+          root.add(pivot);
+
+          const spinGroup = new THREE.Group();
+          pivot.add(spinGroup);
+
+          const tire = new THREE.Mesh(sharedTireGeo, sharedTireMat);
+          tire.rotation.z = Math.PI / 2;
+          tire.scale.setScalar(wheelScale);
+          spinGroup.add(tire);
+
+          const hub = new THREE.Mesh(sharedHubGeo, hubMat);
+          hub.rotation.z = Math.PI / 2;
+          hub.scale.setScalar(wheelScale);
+          spinGroup.add(hub);
+
+          if (w.isFront) frontWheelPivots.push(pivot);
+          wheelSpinMeshes.push(spinGroup);
+        }
       }
 
-      if (vehicleId === "hypercar") {
-        // 2. 疾風概念車：低扁寬體跑車＋4 磁浮輪艙＋大尾翼
-        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.58, 4.3), hullMat);
-        chassis.position.set(0, -0.08, 0);
-        bodyGroup.add(chassis);
+      function addExhaust(x, y, z) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, 0.45, 8), darkMat);
+        pipe.rotation.x = Math.PI / 2;
+        pipe.position.set(x, y, z);
+        bodyGroup.add(pipe);
 
-        const nose = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.36, 1.35), accentMat);
-        nose.position.set(0, -0.18, -2.55);
-        bodyGroup.add(nose);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.5, 8), boostFlameMat);
+        flame.rotation.x = Math.PI / 2;
+        flame.position.set(x, y, z + 0.8);
+        flame.userData.baseZ = z + 0.25;
+        flame.visible = false;
+        bodyGroup.add(flame);
+        boostFlames.push(flame);
+      }
 
-        const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.74, 12, 10), glassMat);
-        canopy.scale.set(1.05, 0.52, 1.7);
-        canopy.position.set(0, 0.28, -0.25);
-        bodyGroup.add(canopy);
+      let rearTrackHalfWidth = 1.15;
+      let rearAxleZ = 1.55;
 
-        // 4 個科幻磁浮輪艙
-        for (const sx of [-1, 1]) {
-          for (const sz of [-1.45, 1.45]) {
-            const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.52, 12), darkMat);
-            pod.rotation.z = Math.PI / 2;
-            pod.position.set(sx * 1.32, -0.22, sz);
-            bodyGroup.add(pod);
+      if (vehicleId === "supercar") {
+        // 2. 疾風超跑：低重心寬體超跑＋大 GT 尾翼＋貫穿式尾燈
+        addWheels(1.22, 1.28, -1.52, 1.50, 1.0);
+        rearTrackHalfWidth = 1.28;
+        rearAxleZ = 1.50;
 
-            const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.56, 10), glowMat);
-            rim.rotation.z = Math.PI / 2;
-            rim.position.set(sx * 1.32, -0.22, sz);
-            bodyGroup.add(rim);
-          }
-          // 尾翼支架
-          const strut = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 0.45), darkMat);
-          strut.position.set(sx * 0.78, 0.48, 1.85);
-          bodyGroup.add(strut);
-        }
+        const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.56, 4.7), hullMat);
+        lowerBody.position.set(0, 0.62, 0);
+        bodyGroup.add(lowerBody);
+
+        const frontHood = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.24, 1.55), accentMat);
+        frontHood.position.set(0, 0.90, -1.52);
+        frontHood.rotation.x = 0.12;
+        bodyGroup.add(frontHood);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.58, 2.05), glassMat);
+        cabin.position.set(0, 1.16, -0.05);
+        bodyGroup.add(cabin);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.12, 1.45), hullMat);
+        roof.position.set(0, 1.46, 0.05);
+        bodyGroup.add(roof);
+
+        // 車頭燈條與貫穿式煞車尾燈
+        const headlights = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.14, 0.12), sharedHeadlightMat);
+        headlights.position.set(0, 0.68, -2.36);
+        bodyGroup.add(headlights);
+
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.16, 0.12), taillightMat);
+        tailBar.position.set(0, 0.78, 2.36);
+        bodyGroup.add(tailBar);
 
         // 大尾翼
-        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.14, 0.72), accentMat);
-        spoiler.position.set(0, 0.86, 1.95);
-        spoiler.rotation.x = 0.12;
-        bodyGroup.add(spoiler);
+        for (const sx of [-0.78, 0.78]) {
+          const strut = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.36), darkMat);
+          strut.position.set(sx, 1.18, 2.05);
+          bodyGroup.add(strut);
+        }
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.12, 0.62), accentMat);
+        wing.position.set(0, 1.52, 2.12);
+        wing.rotation.x = 0.1;
+        bodyGroup.add(wing);
 
-        addThruster(-0.48, -0.1, 2.45, 0.21, 1.4);
-        addThruster(0.48, -0.1, 2.45, 0.21, 1.4);
-      } else if (vehicleId === "hovertank") {
-        // 3. 雷霆重裝車：寬體雙浮筒重裝甲懸浮車＋科技感應砲塔
-        const core = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.82, 4.1), hullMat);
-        core.position.set(0, 0.04, 0.1);
-        bodyGroup.add(core);
+        addExhaust(-0.52, 0.44, 2.42);
+        addExhaust(0.52, 0.44, 2.42);
+      } else if (vehicleId === "rally") {
+        // 3. 雷霆拉力車：寬輪拱鋼砲拉力賽車＋車頂進氣口＋車頭探照燈排
+        addWheels(1.26, 1.26, -1.45, 1.45, 1.12);
+        rearTrackHalfWidth = 1.26;
+        rearAxleZ = 1.45;
 
-        for (const side of [-1, 1]) {
-          const pontoon = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.66, 4.7), accentMat);
-          pontoon.position.set(side * 1.32, -0.06, 0);
-          bodyGroup.add(pontoon);
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.72, 4.45), hullMat);
+        chassis.position.set(0, 0.78, 0);
+        bodyGroup.add(chassis);
 
-          const bevel = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 1.1), darkMat);
-          bevel.position.set(side * 1.32, -0.12, -2.55);
-          bevel.rotation.x = 0.35;
-          bodyGroup.add(bevel);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.44, 0.28, 3.8), accentMat);
+        stripe.position.set(0, 0.62, 0);
+        bodyGroup.add(stripe);
+
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.74, 2.25), glassMat);
+        cabin.position.set(0, 1.46, 0.12);
+        bodyGroup.add(cabin);
+
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.14, 2.05), accentMat);
+        roof.position.set(0, 1.85, 0.14);
+        bodyGroup.add(roof);
+
+        const roofScoop = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.22, 0.68), darkMat);
+        roofScoop.position.set(0, 1.98, -0.35);
+        bodyGroup.add(roofScoop);
+
+        // 拉力四圓燈排
+        const lampBar = new THREE.Mesh(new THREE.BoxGeometry(1.65, 0.22, 0.22), sharedHeadlightMat);
+        lampBar.position.set(0, 0.92, -2.26);
+        bodyGroup.add(lampBar);
+
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.22, 0.12), taillightMat);
+        tailBar.position.set(0, 0.96, 2.24);
+        bodyGroup.add(tailBar);
+
+        const rallyWing = new THREE.Mesh(new THREE.BoxGeometry(2.18, 0.16, 0.65), darkMat);
+        rallyWing.position.set(0, 1.92, 1.78);
+        bodyGroup.add(rallyWing);
+
+        addExhaust(-0.62, 0.48, 2.30);
+        addExhaust(0.62, 0.48, 2.30);
+      } else if (vehicleId === "proto") {
+        // 4. 星穹原型車：長尾耐力原型超跑＋中置鯊魚背鰭＋三出排氣管
+        addWheels(1.25, 1.32, -1.68, 1.65, 1.02);
+        rearTrackHalfWidth = 1.32;
+        rearAxleZ = 1.65;
+
+        const baseDeck = new THREE.Mesh(new THREE.BoxGeometry(2.42, 0.48, 5.15), hullMat);
+        baseDeck.position.set(0, 0.56, 0);
+        bodyGroup.add(baseDeck);
+
+        for (const sx of [-0.95, 0.95]) {
+          const fender = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.34, 4.75), accentMat);
+          fender.position.set(sx, 0.88, -0.05);
+          bodyGroup.add(fender);
         }
 
-        const turret = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.92, 0.52, 8), darkMat);
-        turret.position.set(0, 0.68, 0.15);
-        bodyGroup.add(turret);
-
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.28, 0.6), glassMat);
-        visor.position.set(0, 0.56, -0.85);
-        bodyGroup.add(visor);
-
-        const twinBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 1.9, 8), hullMat);
-        twinBarrel.rotation.x = Math.PI / 2;
-        twinBarrel.position.set(0, 0.72, -1.25);
-        bodyGroup.add(twinBarrel);
-
-        addThruster(-1.15, -0.05, 2.65, 0.26, 1.5);
-        addThruster(1.15, -0.05, 2.65, 0.26, 1.5);
-      } else if (vehicleId === "twinstrike") {
-        // 4. 星梭雙體機：雙前叉長浮筒＋中置座艙＋三噴嘴
-        const bridge = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.24, 1.4), accentMat);
-        bridge.position.set(0, -0.05, 0.55);
-        bodyGroup.add(bridge);
-
-        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.68, 12, 10), hullMat);
-        pod.scale.set(0.92, 0.72, 2.05);
-        pod.position.set(0, 0.14, 0.2);
-        bodyGroup.add(pod);
-
-        const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.54, 10, 8), glassMat);
-        canopy.scale.set(0.84, 0.62, 1.55);
-        canopy.position.set(0, 0.42, -0.15);
+        const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.76, 12, 10), glassMat);
+        canopy.scale.set(0.95, 0.68, 1.95);
+        canopy.position.set(0, 1.04, -0.35);
         bodyGroup.add(canopy);
 
-        for (const side of [-1, 1]) {
-          const boom = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.44, 4.9), hullMat);
-          boom.position.set(side * 1.38, -0.05, -0.15);
-          bodyGroup.add(boom);
+        // 鯊魚背鰭穩定翼
+        const sharkFin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.68, 2.05), accentMat);
+        sharkFin.position.set(0, 1.24, 1.15);
+        bodyGroup.add(sharkFin);
 
-          const tip = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.45, 6), accentMat);
-          tip.rotation.x = -Math.PI / 2;
-          tip.position.set(side * 1.38, -0.05, -3.3);
-          bodyGroup.add(tip);
+        const rearWing = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.12, 0.58), darkMat);
+        rearWing.position.set(0, 1.48, 2.32);
+        bodyGroup.add(rearWing);
 
-          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.92, 1.15), accentMat);
-          fin.position.set(side * 1.45, 0.48, 1.65);
-          bodyGroup.add(fin);
-        }
+        const headlights = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 0.12), sharedHeadlightMat);
+        headlights.position.set(0, 0.66, -2.59);
+        bodyGroup.add(headlights);
 
-        addThruster(-1.38, -0.05, 2.55, 0.21, 1.65);
-        addThruster(0, 0.04, 1.95, 0.24, 1.75);
-        addThruster(1.38, -0.05, 2.55, 0.21, 1.65);
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.15, 0.12), taillightMat);
+        tailBar.position.set(0, 0.72, 2.59);
+        bodyGroup.add(tailBar);
+
+        addExhaust(-0.56, 0.44, 2.65);
+        addExhaust(0, 0.46, 2.68);
+        addExhaust(0.56, 0.44, 2.65);
       } else {
-        // 1. 天穹戰機（預設）：流線三角翼懸浮戰機
-        const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 3.6), hullMat);
-        fuselage.position.set(0, 0, 0.1);
-        bodyGroup.add(fuselage);
+        // 1. 極光方程式（預設）：未來感 F1 開放式單座賽車
+        addWheels(1.34, 1.40, -1.72, 1.56, 1.06);
+        rearTrackHalfWidth = 1.40;
+        rearAxleZ = 1.56;
 
-        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.66, 2.2, 6), hullMat);
-        nose.rotation.x = -Math.PI / 2;
-        nose.position.set(0, -0.04, -2.75);
+        // 狹長單體殼車身＋尖錐車鼻
+        const monocoque = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 3.85), hullMat);
+        monocoque.position.set(0, 0.62, 0.15);
+        bodyGroup.add(monocoque);
+
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 1.65), accentMat);
+        nose.position.set(0, 0.52, -2.18);
+        nose.rotation.x = 0.08;
         bodyGroup.add(nose);
 
-        const noseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 2.6), accentMat);
-        noseStripe.position.set(0, 0.37, -0.8);
-        bodyGroup.add(noseStripe);
-
-        const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), glassMat);
-        canopy.scale.set(0.85, 0.62, 1.9);
-        canopy.position.set(0, 0.42, -0.65);
-        bodyGroup.add(canopy);
-
-        for (const side of [-1, 1]) {
-          const wing = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 2.2), hullMat);
-          wing.position.set(side * 1.28, -0.08, 0.55);
-          wing.rotation.y = side * -0.34;
-          bodyGroup.add(wing);
-
-          const wingAccent = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.17, 0.42), accentMat);
-          wingAccent.position.set(side * 1.32, -0.06, 0.85);
-          wingAccent.rotation.y = side * -0.34;
-          bodyGroup.add(wingAccent);
-
-          const wingtip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 1.05), accentMat);
-          wingtip.position.set(side * 2.15, 0.12, 0.95);
-          wingtip.rotation.z = side * -0.25;
-          bodyGroup.add(wingtip);
-
-          const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 1.25), accentMat);
-          tailFin.position.set(side * 0.62, 0.55, 1.45);
-          tailFin.rotation.z = side * -0.28;
-          bodyGroup.add(tailFin);
+        // 兩側側箱進氣道（Sidepods）
+        for (const sx of [-0.88, 0.88]) {
+          const sidepod = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.52, 2.25), accentMat);
+          sidepod.position.set(sx, 0.58, 0.42);
+          bodyGroup.add(sidepod);
         }
 
-        addThruster(-0.38, -0.02, 2.4, 0.23, 1.55);
-        addThruster(0.38, -0.02, 2.4, 0.23, 1.55);
+        // 前定風翼
+        const frontWing = new THREE.Mesh(new THREE.BoxGeometry(2.75, 0.12, 0.68), accentMat);
+        frontWing.position.set(0, 0.28, -2.72);
+        bodyGroup.add(frontWing);
+
+        // 駕駛艙與頭盔
+        const cockpit = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.34, 1.25), darkMat);
+        cockpit.position.set(0, 0.96, -0.15);
+        bodyGroup.add(cockpit);
+
+        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), glassMat);
+        helmet.position.set(0, 1.18, -0.10);
+        bodyGroup.add(helmet);
+
+        const airbox = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.52, 1.15), hullMat);
+        airbox.position.set(0, 1.16, 0.68);
+        bodyGroup.add(airbox);
+
+        // 高大 F1 尾翼
+        for (const sx of [-1.05, 1.05]) {
+          const endplate = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.82, 0.72), darkMat);
+          endplate.position.set(sx, 1.12, 2.15);
+          bodyGroup.add(endplate);
+        }
+        const rearWing = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 0.58), accentMat);
+        rearWing.position.set(0, 1.44, 2.15);
+        bodyGroup.add(rearWing);
+
+        const tailBar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, 0.14), taillightMat);
+        tailBar.position.set(0, 0.62, 2.16);
+        bodyGroup.add(tailBar);
+
+        addExhaust(-0.28, 0.46, 2.18);
+        addExhaust(0.28, 0.46, 2.18);
       }
 
-      // 底部陰影圓盤與微光懸浮環
+      // 貼地橢圓陰影
       const shadowDisc = new THREE.Mesh(
-        new THREE.CircleGeometry(2.15, 16),
-        new THREE.MeshBasicMaterial({ color: 0x0b1426, transparent: true, opacity: 0.28 })
+        new THREE.CircleGeometry(2.35, 16),
+        new THREE.MeshBasicMaterial({ color: 0x0b1426, transparent: true, opacity: 0.32 })
       );
       shadowDisc.rotation.x = -Math.PI / 2;
-      shadowDisc.position.y = 0.09;
+      shadowDisc.scale.set(0.92, 1.22, 1);
+      shadowDisc.position.y = 0.06;
       root.add(shadowDisc);
-
-      const hoverRing = new THREE.Mesh(
-        new THREE.RingGeometry(0.7, 1.05, 14),
-        new THREE.MeshBasicMaterial({ color: theme.glow, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
-      );
-      hoverRing.rotation.x = -Math.PI / 2;
-      hoverRing.position.y = 0.11;
-      root.add(hoverRing);
 
       let labelSprite = null;
       if (labelText) {
@@ -2107,7 +2348,18 @@
         root.add(labelSprite);
       }
 
-      return { root, bodyGroup, thrusters, labelSprite };
+      return {
+        root,
+        bodyGroup,
+        frontWheelPivots,
+        wheelSpinMeshes,
+        taillightMat,
+        boostFlameMat,
+        boostFlames,
+        rearTrackHalfWidth,
+        rearAxleZ,
+        labelSprite
+      };
     }
 
     // =========================================================================
@@ -2242,7 +2494,7 @@
     }
 
     // =========================================================================
-    // 物理與手感更新（加入柔順轉向過濾＋彎道穩定微減速，更好控制！）
+    // 賽車物理＋街機甩尾系統（含集氣出彎加速、胎痕與火花粒子）
     // =========================================================================
     function stepRacerPhysics(racer, input, dt, speedScale) {
       const trackInfo = findNearestTrackInfo(racer.x, racer.z, racer.lastTrackIdx);
@@ -2257,22 +2509,72 @@
       const baseTurn = GAME_CONFIG.turnSpeed * vDef.turnMult;
       const offTrackRatio = clamp(GAME_CONFIG.offTrackSpeedRatio + vDef.offTrackBonus, 0.25, 0.85);
 
-      // 1. 柔順轉向輸入過濾（消除鍵盤瞬間左右甩頭，手感更穩更好控）
-      const steerRamp = 1 - Math.exp(-9.5 * dt);
-      racer.smoothSteer += (input.steer - racer.smoothSteer) * steerRamp;
+      // 1. 甩尾出彎加速倒數
+      if (racer.boostTimer > 0) {
+        racer.boostTimer = Math.max(0, racer.boostTimer - dt);
+        if (racer.boostTimer <= 0) racer.boostTier = 0;
+      }
+      const boostMult = racer.boostTimer > 0
+        ? (racer.boostTier >= 2 ? GAME_CONFIG.driftBoostTier2 : GAME_CONFIG.driftBoostTier1)
+        : 1.0;
 
-      // 過急彎大力轉向時自然略減一點點速度，幫助車身穩穩咬住彎道
-      const cornerScrub = 1 - Math.abs(racer.smoothSteer) * 0.11;
-      const effectiveMax = (racer.onTrack ? baseMax : baseMax * offTrackRatio) * cornerScrub;
+      // 2. 柔順轉向輸入
+      const steerRamp = 1 - Math.exp(-10.5 * dt);
+      racer.smoothSteer += (input.steer - racer.smoothSteer) * steerRamp;
+      racer.isBraking = !!(input.brake && racer.speed > 1);
+
+      // 3. 甩尾狀態機（按住空白鍵/Shift＋一定車速即可起甩，放開依集氣觸發加速！）
+      const minDriftSpeed = baseMax * 0.30;
+      const wantsDrift = !!(input.drift && racer.speed > minDriftSpeed && !input.brake);
+
+      if (wantsDrift) {
+        if (!racer.isDrifting) {
+          if (Math.abs(input.steer) > 0.1) {
+            racer.isDrifting = true;
+            racer.driftDir = Math.sign(input.steer);
+            racer.driftCharge = 0;
+          }
+        } else {
+          // 甩尾集氣（內切越多集氣越快）
+          const inwardBonus = (input.steer * racer.driftDir > 0) ? 1.25 : 0.72;
+          racer.driftCharge += dt * vDef.driftChargeMult * inwardBonus;
+        }
+      } else if (racer.isDrifting) {
+        // 放開甩尾鍵 → 檢查是否觸發一段藍焰／二段金焰加速！
+        if (racer.driftCharge >= DRIFT_TIER2_TIME) {
+          racer.boostTier = 2;
+          racer.boostTimer = 1.45;
+          racer.speed = Math.max(racer.speed, baseMax * 1.12);
+        } else if (racer.driftCharge >= DRIFT_TIER1_TIME) {
+          racer.boostTier = 1;
+          racer.boostTimer = 0.88;
+          racer.speed = Math.max(racer.speed, baseMax * 1.05);
+        }
+        racer.isDrifting = false;
+        racer.driftDir = 0;
+        racer.driftCharge = 0;
+      }
+
+      // 計算甩尾車身側滑角度（driftAngle）：視覺上車尾甩出、車頭朝彎心，還能反打微調弧度！
+      let targetDriftAngle = 0;
+      if (racer.isDrifting) {
+        const extraIn = clamp(input.steer * racer.driftDir, -1, 1);
+        targetDriftAngle = racer.driftDir * (0.42 + extraIn * 0.14); // 約 16° ～ 32° 側滑角
+      }
+      racer.driftAngle += (targetDriftAngle - racer.driftAngle) * (1 - Math.exp(-8.5 * dt));
+
+      // 4. 縱向速度計算（甩尾時維持約 90% 速度滑過彎道，出彎加速瞬間衝刺！）
+      const cornerScrub = racer.isDrifting ? 0.90 : (1 - Math.abs(racer.smoothSteer) * 0.10);
+      const effectiveMax = (racer.onTrack ? baseMax : baseMax * offTrackRatio) * cornerScrub * boostMult;
       const effectiveReverseMax = baseMax * 0.34;
 
-      // 2. 縱向加減速
       if (input.throttle && !input.brake) {
         if (racer.speed < 0) {
           racer.speed = Math.min(0, racer.speed + GAME_CONFIG.brakeForce * dt);
         } else if (racer.speed < effectiveMax) {
-          const headroom = clamp(1 - (racer.speed / (effectiveMax * 1.3)) * 0.32, 0.48, 1);
-          racer.speed = Math.min(effectiveMax, racer.speed + baseAccel * headroom * dt);
+          const boostAccelMult = racer.boostTimer > 0 ? 1.85 : 1.0;
+          const headroom = clamp(1 - (racer.speed / (effectiveMax * 1.3)) * 0.30, 0.50, 1);
+          racer.speed = Math.min(effectiveMax, racer.speed + baseAccel * boostAccelMult * headroom * dt);
         }
       } else if (input.brake && !input.throttle) {
         if (racer.speed > 0.6) {
@@ -2290,7 +2592,6 @@
         }
       }
 
-      // 出界或過彎超速平順降速（絕不卡死）
       if (racer.speed > effectiveMax) {
         const excess = racer.speed - effectiveMax;
         racer.speed = effectiveMax + excess * Math.exp(-3.2 * dt);
@@ -2300,7 +2601,7 @@
         racer.speed = -effectiveReverseMax - excess * Math.exp(-3.2 * dt);
       }
 
-      // 3. 轉向控制（靜止時不能原地轉彎！）
+      // 5. 轉向角速度（靜止時不可原地轉彎；甩尾時過彎半徑更犀利且可反打控制弧度！）
       const absSpeed = Math.abs(racer.speed);
       const minTurnSpeed = 1.0;
       const fullTurnSpeed = 12.0;
@@ -2309,17 +2610,31 @@
         turnRatio = clamp((absSpeed - minTurnSpeed) / (fullTurnSpeed - minTurnSpeed), 0, 1);
       }
       const steerDir = racer.speed >= 0 ? 1 : -1;
-      racer.yaw = normalizeAngle(
-        racer.yaw + racer.smoothSteer * baseTurn * turnRatio * steerDir * dt
-      );
 
-      // 4. 位置更新
+      if (racer.isDrifting) {
+        // 甩尾中：按同方向大內切、放開方向維持中弧度、反打方向拉寬外切（超好控！）
+        const steerMod = input.steer * racer.driftDir; // +1 同向, 0 不按, -1 反打
+        const driftSteerAmount = racer.driftDir * (0.76 + steerMod * 0.56);
+        racer.yaw = normalizeAngle(
+          racer.yaw + driftSteerAmount * baseTurn * GAME_CONFIG.driftTurnBoost * turnRatio * dt
+        );
+      } else {
+        racer.yaw = normalizeAngle(
+          racer.yaw + racer.smoothSteer * baseTurn * turnRatio * steerDir * dt
+        );
+      }
+
+      // 6. 位移更新（沿前進方向移動＋甩尾微幅外側離心滑移感）
       const fwdX = -Math.sin(racer.yaw);
       const fwdZ = -Math.cos(racer.yaw);
-      racer.x += fwdX * racer.speed * dt;
-      racer.z += fwdZ * racer.speed * dt;
+      const rightX = Math.cos(racer.yaw);
+      const rightZ = -Math.sin(racer.yaw);
+      const lateralSlide = racer.isDrifting ? (-racer.driftDir * racer.speed * 0.08) : 0;
 
-      // 5. 外側安全邊欄柔和引導（不掉出地圖、不卡牆）
+      racer.x += (fwdX * racer.speed + rightX * lateralSlide) * dt;
+      racer.z += (fwdZ * racer.speed + rightZ * lateralSlide) * dt;
+
+      // 7. 外側護欄柔和引導（不掉出地圖、不卡牆）
       const postInfo = findNearestTrackInfo(racer.x, racer.z, racer.lastTrackIdx);
       racer.lastTrackIdx = postInfo.idx;
       racer.onTrack = postInfo.dist <= TRACK_HALF_WIDTH;
@@ -2336,7 +2651,7 @@
         }
       }
 
-      // 6. 逆向偵測
+      // 8. 逆向偵測
       const alignDot = fwdX * postInfo.tx + fwdZ * postInfo.tz;
       if (racer.speed > 4 && alignDot < -0.35) {
         racer.wrongWayTimer += dt;
@@ -2344,15 +2659,70 @@
         racer.wrongWayTimer = Math.max(0, racer.wrongWayTimer - dt * 2.5);
       }
 
-      // 7. 載具姿態（傾斜＋加減速仰俯）
-      const rollFactor = racer.vehicleDef.id === "hypercar" ? 0.16 : (racer.vehicleDef.id === "hovertank" ? 0.12 : 0.32);
-      const targetRoll = racer.smoothSteer * turnRatio * rollFactor;
-      const targetPitch = input.throttle ? 0.04 : (input.brake && racer.speed > 2 ? -0.06 : 0);
-      const damp = 1 - Math.exp(-8 * dt);
+      // 9. 賽車懸吊側傾與加減速點頭（貼地真實動態）
+      const rollSign = racer.isDrifting ? -racer.driftDir * 1.15 : -racer.smoothSteer;
+      const targetRoll = rollSign * turnRatio * 0.085;
+      const targetPitch = racer.boostTimer > 0
+        ? 0.055
+        : (input.throttle ? 0.025 : (racer.isBraking ? -0.045 : 0));
+      const damp = 1 - Math.exp(-10 * dt);
       racer.roll += (targetRoll - racer.roll) * damp;
       racer.pitch += (targetPitch - racer.pitch) * damp;
 
-      // 8. 檢查點與圈數更新
+      // 10. 輪胎滾動與前輪轉向角（甩尾時前輪自動微幅反打！）
+      racer.wheelSpin += racer.speed * dt * 1.85;
+      const targetWheelSteer = racer.isDrifting
+        ? (-racer.driftDir * 0.28 + racer.smoothSteer * 0.16)
+        : (racer.smoothSteer * 0.42);
+      racer.frontWheelAngle += (targetWheelSteer - racer.frontWheelAngle) * (1 - Math.exp(-14 * dt));
+
+      // 11. 產生甩尾胎痕與後輪白煙／藍金火花（僅本地玩家與附近電腦產生，保持流暢）
+      if (racer.isDrifting && racer.speed > 14 && localRacer) {
+        const distToCam = Math.hypot(racer.x - localRacer.x, racer.z - localRacer.z);
+        if (distToCam < 120) {
+          racer.skidEmitTimer += dt;
+          if (racer.skidEmitTimer >= 0.045) {
+            racer.skidEmitTimer = 0;
+            const renderYaw = racer.yaw + racer.driftAngle;
+            const rfwdX = -Math.sin(renderYaw);
+            const rfwdZ = -Math.cos(renderYaw);
+            const rrightX = Math.cos(renderYaw);
+            const rrightZ = -Math.sin(renderYaw);
+            const hw = racer.visual.rearTrackHalfWidth;
+            const rz = racer.visual.rearAxleZ;
+
+            for (const side of [-1, 1]) {
+              const wx = racer.x - rfwdX * rz + rrightX * (side * hw);
+              const wz = racer.z - rfwdZ * rz + rrightZ * (side * hw);
+              spawnSkidMark(wx, wz, racer.yaw);
+
+              // 依集氣階段切換白煙 → 藍焰火花 → 金焰火花
+              let pColor = 0xe2e8f0;
+              let pScale = 0.95;
+              if (racer.driftCharge >= DRIFT_TIER2_TIME) {
+                pColor = 0xfde047;
+                pScale = 1.25;
+              } else if (racer.driftCharge >= DRIFT_TIER1_TIME) {
+                pColor = 0x38bdf8;
+                pScale = 1.10;
+              }
+              spawnDriftParticle(
+                wx,
+                0.35,
+                wz,
+                -rfwdX * 6 + (Math.random() - 0.5) * 3.5,
+                2.2 + Math.random() * 1.8,
+                -rfwdZ * 6 + (Math.random() - 0.5) * 3.5,
+                pColor,
+                0.28 + Math.random() * 0.14,
+                pScale
+              );
+            }
+          }
+        }
+      }
+
+      // 12. 檢查點與圈數更新
       const justFinished = updateCheckpointProgress(racer, raceElapsedTime, dt);
       racer.progressScore = computeRacerProgressScore(racer);
 
@@ -2360,7 +2730,7 @@
     }
 
     // =========================================================================
-    // 電腦對手 AI（支援 12 台同場競速、不同路線偏移與難度分層）
+    // 電腦對手 AI（過急彎也會自然甩尾滑過！）
     // =========================================================================
     function computeAiInput(ai, dt) {
       const info = findNearestTrackInfo(ai.x, ai.z, ai.lastTrackIdx);
@@ -2394,23 +2764,24 @@
       let targetSpeed = aiTop;
 
       if (maxUpcomingTurn > 0.19) {
-        targetSpeed = aiTop * (0.58 * diffPreset.cornerFactor);
+        targetSpeed = aiTop * (0.62 * diffPreset.cornerFactor);
       } else if (maxUpcomingTurn > 0.11) {
-        targetSpeed = aiTop * (0.80 * diffPreset.cornerFactor);
+        targetSpeed = aiTop * (0.82 * diffPreset.cornerFactor);
       }
       if (Math.abs(angleDiff) > 0.55) {
-        targetSpeed = Math.min(targetSpeed, aiTop * 0.62);
+        targetSpeed = Math.min(targetSpeed, aiTop * 0.65);
       }
 
       const steer = clamp(angleDiff * 2.35, -1, 1);
       const throttle = ai.speed <= targetSpeed + 0.5;
-      const brake = ai.speed > targetSpeed + 10;
+      const brake = ai.speed > targetSpeed + 11;
+      const drift = !brake && Math.abs(angleDiff) > 0.24 && ai.speed > aiTop * 0.55;
 
-      return { throttle, brake, steer };
+      return { throttle, brake, steer, drift };
     }
 
     // =========================================================================
-    // 比賽狀態與參賽者管理（支援最多 13 台 4 排起跑格）
+    // 比賽狀態與參賽者管理
     // =========================================================================
     let gameMode = "ai";             // "ai" | "mp"
     let raceState = "menu";          // "menu" | "countdown" | "racing" | "finished"
@@ -2426,7 +2797,7 @@
     let racers = [];
     let localRacer = null;
 
-    const camPos = new THREE.Vector3(0, 14, 95);
+    const camPos = new THREE.Vector3(0, 12, 95);
     const camLook = new THREE.Vector3(0, 2, 20);
     let camYawSmooth = 0;
 
@@ -2439,7 +2810,6 @@
     }
 
     function getStartSlotTransform(slotIndex, totalCount) {
-      // 最多 4 台一排，每排間隔 11 單位往起終點線後方整齊排列
       const perRow = Math.min(4, totalCount);
       const row = Math.floor(slotIndex / perRow);
       const col = slotIndex % perRow;
@@ -2470,7 +2840,7 @@
       const vehicleDef = getVehicleDef(vehicleId);
       const spawn = getStartSlotTransform(slotIndex, totalCount);
       const label = type === "local" ? null : name;
-      const visual = createVehicleMesh(vehicleDef.id, theme, label);
+      const visual = createRaceCarMesh(vehicleDef.id, theme, label);
       scene.add(visual.root);
 
       const startTrackIdx = Math.floor(spawn.u * TRACK_SAMPLES_COUNT) % TRACK_SAMPLES_COUNT;
@@ -2492,6 +2862,17 @@
         smoothSteer: 0,
         roll: 0,
         pitch: 0,
+        wheelSpin: 0,
+        frontWheelAngle: 0,
+        isBraking: false,
+        // 甩尾與加速狀態
+        isDrifting: false,
+        driftDir: 0,
+        driftAngle: 0,
+        driftCharge: 0,
+        boostTimer: 0,
+        boostTier: 0,
+        skidEmitTimer: 0,
         hoverPhase: slotIndex * 0.9,
         lap: 1,
         nextCheckpoint: 1,
@@ -2504,17 +2885,16 @@
         onTrack: true,
         wrongWayTimer: 0,
         lastTrackIdx: startTrackIdx,
-        // 電腦專屬分層速度與路線偏移
         aiSpeedScale: aiSpeedScale || 0.85,
         aiBaseLane: clamp(spawn.lateralOffset * 0.78, -9.5, 9.5),
         aiLaneFreq: 0.30 + (slotIndex % 5) * 0.08,
         aiLaneTimer: 0,
-        // 多人連線遠端平滑插值目標
         netTargetX: spawn.x,
         netTargetZ: spawn.z,
         netTargetYaw: spawn.yaw,
-        netTargetRoll: 0,
+        netTargetDriftAngle: 0,
         netTargetSpeed: 0,
+        netTargetBoostTier: 0,
         disconnected: false
       };
 
@@ -2522,29 +2902,48 @@
       return racer;
     }
 
-    function syncRacerVisual(racer, hoverTime) {
-      const baseHover = racer.vehicleDef.id === "hypercar" ? 1.05 : 1.42;
-      const bobAmp = racer.vehicleDef.id === "hovertank" ? 0.08 : 0.13;
-      const hoverY = baseHover + Math.sin(hoverTime * 4.0 + racer.hoverPhase) * bobAmp;
-
+    function syncRacerVisual(racer, animTime) {
+      const renderYaw = racer.yaw + racer.driftAngle;
       racer.visual.root.position.set(racer.x, 0, racer.z);
-      racer.visual.root.rotation.y = racer.yaw;
+      racer.visual.root.rotation.y = renderYaw;
 
-      racer.visual.bodyGroup.position.y = hoverY;
       racer.visual.bodyGroup.rotation.z = racer.roll;
       racer.visual.bodyGroup.rotation.x = racer.pitch;
 
-      const sPreset = SPEED_PRESETS[activeSpeedPreset] || SPEED_PRESETS.standard;
-      const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult;
-      const speedRatio = clamp(Math.abs(racer.speed) / (refMax || 1), 0, 1.25);
-      const flameLen = 0.42 + speedRatio * 1.45 + Math.sin(hoverTime * 26 + racer.hoverPhase) * 0.07;
-
-      for (const flame of racer.visual.thrusters) {
-        flame.scale.set(0.85 + speedRatio * 0.22, flameLen, 0.85 + speedRatio * 0.22);
-        flame.position.z = flame.userData.baseZ + flameLen * 0.52;
+      // 輪胎滾動＋前輪轉向
+      for (const pivot of racer.visual.frontWheelPivots) {
+        pivot.rotation.y = racer.frontWheelAngle;
+      }
+      for (const spinMesh of racer.visual.wheelSpinMeshes) {
+        spinMesh.rotation.x = -racer.wheelSpin;
       }
 
-      // 12 台對手同場時，只顯示 105 單位內的名牌，保持畫面清爽不雜亂
+      // 煞車燈與甩尾燈色
+      if (racer.isBraking) {
+        racer.visual.taillightMat.color.setHex(0xff1e1e);
+      } else if (racer.isDrifting) {
+        racer.visual.taillightMat.color.setHex(racer.driftCharge >= DRIFT_TIER2_TIME ? 0xfde047 : 0xf97316);
+      } else {
+        racer.visual.taillightMat.color.setHex(0x991b1b);
+      }
+
+      // 甩尾出彎渦輪尾焰
+      const isBoosting = racer.boostTimer > 0 || racer.netTargetBoostTier > 0;
+      const tier = racer.boostTimer > 0 ? racer.boostTier : racer.netTargetBoostTier;
+      if (isBoosting) {
+        racer.visual.boostFlameMat.color.setHex(tier >= 2 ? 0xfde047 : 0x38bdf8);
+        const flameLen = (tier >= 2 ? 1.85 : 1.35) + Math.sin(animTime * 36 + racer.hoverPhase) * 0.2;
+        for (const flame of racer.visual.boostFlames) {
+          flame.visible = true;
+          flame.scale.set(tier >= 2 ? 1.25 : 1.0, flameLen, tier >= 2 ? 1.25 : 1.0);
+          flame.position.z = flame.userData.baseZ + flameLen * 0.55;
+        }
+      } else {
+        for (const flame of racer.visual.boostFlames) {
+          flame.visible = false;
+        }
+      }
+
       if (racer.visual.labelSprite && localRacer) {
         const d = Math.hypot(racer.x - localRacer.x, racer.z - localRacer.z);
         racer.visual.labelSprite.visible = raceState === "menu" ? d < 55 : d < 105;
@@ -2556,16 +2955,19 @@
       camYawSmooth = localRacer.yaw;
       const fwdX = -Math.sin(camYawSmooth);
       const fwdZ = -Math.cos(camYawSmooth);
-      camPos.set(localRacer.x - fwdX * 19.5, 9.6, localRacer.z - fwdZ * 19.5);
-      camLook.set(localRacer.x + fwdX * 22, 2.2, localRacer.z + fwdZ * 22);
+      camPos.set(localRacer.x - fwdX * 17.5, 8.2, localRacer.z - fwdZ * 17.5);
+      camLook.set(localRacer.x + fwdX * 22, 1.8, localRacer.z + fwdZ * 22);
       camera.position.copy(camPos);
       camera.lookAt(camLook);
+      camera.fov = BASE_FOV;
+      camera.updateProjectionMatrix();
     }
 
     function updateFollowCamera(dt, steerHint) {
       if (!localRacer) return;
 
-      const yawLerp = 1 - Math.exp(-5.6 * dt);
+      // 鏡頭平順跟隨實際行駛方向 moveYaw（不跟隨側滑角），甩尾時能清楚看見賽車橫移拉煙與前方彎道！
+      const yawLerp = 1 - Math.exp(-5.8 * dt);
       camYawSmooth = lerpAngle(camYawSmooth, localRacer.yaw, yawLerp);
 
       const fwdX = -Math.sin(camYawSmooth);
@@ -2575,27 +2977,37 @@
 
       const sPreset = SPEED_PRESETS[activeSpeedPreset] || SPEED_PRESETS.standard;
       const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult;
-      const speedFactor = clamp(Math.abs(localRacer.speed) / (refMax || 1), 0, 1);
+      const speedFactor = clamp(Math.abs(localRacer.speed) / (refMax || 1), 0, 1.25);
 
-      const camDist = 18.2 + speedFactor * 3.0;
-      const camHeight = 9.4 + speedFactor * 1.2;
+      const camDist = 16.5 + speedFactor * 2.8 + (localRacer.boostTimer > 0 ? 1.2 : 0);
+      const camHeight = 7.8 + speedFactor * 1.1;
 
       const desiredPosX = localRacer.x - fwdX * camDist;
       const desiredPosZ = localRacer.z - fwdZ * camDist;
 
-      const posLerp = 1 - Math.exp(-7.8 * dt);
+      const posLerp = 1 - Math.exp(-8.2 * dt);
       camPos.x += (desiredPosX - camPos.x) * posLerp;
       camPos.y += (camHeight - camPos.y) * posLerp;
       camPos.z += (desiredPosZ - camPos.z) * posLerp;
 
-      const turnPeek = -steerHint * 5.8 * speedFactor;
-      const desiredLookX = localRacer.x + fwdX * 24 + rightX * turnPeek;
-      const desiredLookZ = localRacer.z + fwdZ * 24 + rightZ * turnPeek;
+      const peekInput = localRacer.isDrifting ? localRacer.driftDir * 1.1 : steerHint;
+      const turnPeek = -peekInput * 5.8 * Math.min(speedFactor, 1);
+      const desiredLookX = localRacer.x + fwdX * 23 + rightX * turnPeek;
+      const desiredLookZ = localRacer.z + fwdZ * 23 + rightZ * turnPeek;
 
-      const lookLerp = 1 - Math.exp(-8.8 * dt);
+      const lookLerp = 1 - Math.exp(-9.0 * dt);
       camLook.x += (desiredLookX - camLook.x) * lookLerp;
-      camLook.y += (2.1 - camLook.y) * lookLerp;
+      camLook.y += (1.8 - camLook.y) * lookLerp;
       camLook.z += (desiredLookZ - camLook.z) * lookLerp;
+
+      // 出彎衝刺時微幅拉廣視野（60° → 66°），速度感超爽
+      const targetFov = localRacer.boostTimer > 0
+        ? (localRacer.boostTier >= 2 ? BASE_FOV + 7 : BASE_FOV + 4.5)
+        : BASE_FOV;
+      if (Math.abs(camera.fov - targetFov) > 0.05) {
+        camera.fov += (targetFov - camera.fov) * (1 - Math.exp(-6 * dt));
+        camera.updateProjectionMatrix();
+      }
 
       camera.position.copy(camPos);
       camera.lookAt(camLook);
@@ -2623,7 +3035,6 @@
 
       const aiCount = selectedAiCount;
       const totalCount = aiCount + 1;
-      // 玩家排在偏前中段（例如 13 台時排第 6 格），起跑馬上能超車也不會被後車堵死
       const playerSlot = aiCount >= 6 ? Math.min(5, totalCount - 1) : 0;
       const diffPreset = DIFFICULTY_PRESETS[activeDifficulty] || DIFFICULTY_PRESETS.normal;
 
@@ -2643,7 +3054,6 @@
           racers.push(me);
           localRacer = me;
         } else {
-          // 12 台電腦自然分層（從快到慢略微拉開實力差，形成熱鬧的集團超車戰）
           const spread = aiCount > 1 ? ((aiCount - 1 - aiCreated) / (aiCount - 1) - 0.5) * 0.14 : 0;
           const aiRatio = clamp(diffPreset.aiRatio + spread, 0.58, 1.04);
           const aiVehicle = VEHICLE_DEFS[(aiCreated + 1) % VEHICLE_DEFS.length].id;
@@ -2680,7 +3090,7 @@
           id: p.id,
           name: isMe ? `${p.name}（你）` : p.name,
           type: isMe ? "local" : "remote",
-          vehicleId: p.vehicleId || "interceptor",
+          vehicleId: p.vehicleId || "formula",
           themeIdx: idx,
           slotIndex: idx,
           totalCount: total,
@@ -2695,6 +3105,7 @@
 
     function beginCountdown() {
       clearKeys();
+      clearDriftEffects();
       if (document.activeElement && typeof document.activeElement.blur === "function") {
         document.activeElement.blur();
       }
@@ -2724,6 +3135,7 @@
 
     function returnToMenu() {
       leaveMultiplayer();
+      clearDriftEffects();
       raceState = "menu";
       hudEl.style.display = "none";
       countdownOverlayEl.style.display = "none";
@@ -2731,6 +3143,8 @@
       startScreenEl.style.display = "flex";
       mpPanelEl.style.display = "none";
       mainModeButtonsEl.style.display = "flex";
+      camera.fov = BASE_FOV;
+      camera.updateProjectionMatrix();
       setupPreviewScene();
     }
 
@@ -2739,9 +3153,8 @@
         loadMap(selectedMapId);
       }
       clearRacers();
-      // 預覽展示玩家所選載具＋3 台不同載具並排在起跑線
-      const previewVehicles = [selectedVehicleId, "hypercar", "hovertank", "twinstrike"];
-      const previewNames = ["你", "赤焰-01", "翠嵐-02", "紫電-03"];
+      const previewVehicles = [selectedVehicleId, "supercar", "rally", "proto"];
+      const previewNames = ["你", "赤焰-01", "翠影-02", "紫電-03"];
       for (let i = 0; i < 4; i++) {
         const vId = i === 0 ? selectedVehicleId : previewVehicles[i];
         const r = createRacerEntity({
@@ -2760,7 +3173,7 @@
     }
 
     // =========================================================================
-    // 即時小地圖繪製（幫助看清彎道與 12 台對手位置）
+    // 即時小地圖繪製
     // =========================================================================
     function drawMinimap() {
       const w = minimapCanvas.width;
@@ -2774,7 +3187,6 @@
 
       minimapCtx.clearRect(0, 0, w, h);
 
-      // 賽道輪廓
       minimapCtx.beginPath();
       for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 3) {
         const p = trackSamples[i].pos;
@@ -2788,12 +3200,10 @@
       minimapCtx.lineWidth = 6;
       minimapCtx.stroke();
 
-      // 起終點線白點
       const cp0 = checkpoints[0].pos;
       minimapCtx.fillStyle = "#ffffff";
       minimapCtx.fillRect(cp0.x * scale + offsetX - 4, cp0.z * scale + offsetY - 4, 8, 8);
 
-      // 對手圓點
       for (const r of racers) {
         if (r.type === "local") continue;
         const rx = r.x * scale + offsetX;
@@ -2804,7 +3214,6 @@
         minimapCtx.fill();
       }
 
-      // 玩家高亮黃白大圓點
       if (localRacer) {
         const px = localRacer.x * scale + offsetX;
         const py = localRacer.z * scale + offsetY;
@@ -2819,7 +3228,7 @@
     }
 
     // =========================================================================
-    // 排名計算、HUD 與結果畫面
+    // 排名計算、HUD（含甩尾集氣儀表）與結果畫面
     // =========================================================================
     function getSortedRacers() {
       return [...racers].sort((a, b) => {
@@ -2849,6 +3258,37 @@
       const speedPct = clamp((Math.abs(localRacer.speed) / (refMax || 1)) * 100, 0, 100);
       speedBarFillEl.style.width = `${speedPct.toFixed(1)}%`;
 
+      // 甩尾集氣條狀態更新
+      if (localRacer.boostTimer > 0) {
+        const maxBoostDur = localRacer.boostTier >= 2 ? 1.45 : 0.88;
+        const pct = clamp((localRacer.boostTimer / maxBoostDur) * 100, 0, 100);
+        driftBarFillEl.style.width = `${pct.toFixed(0)}%`;
+        driftBarFillEl.style.background = localRacer.boostTier >= 2 ? "#fde047" : "#38bdf8";
+        driftStatusBadgeEl.textContent = localRacer.boostTier >= 2 ? "金焰衝刺中！" : "藍焰加速中！";
+        driftStatusBadgeEl.className = "boosting";
+      } else if (localRacer.isDrifting) {
+        const pct = clamp((localRacer.driftCharge / DRIFT_TIER2_TIME) * 100, 0, 100);
+        driftBarFillEl.style.width = `${pct.toFixed(0)}%`;
+        if (localRacer.driftCharge >= DRIFT_TIER2_TIME) {
+          driftBarFillEl.style.background = "#fde047";
+          driftStatusBadgeEl.textContent = "二段金焰就緒！";
+          driftStatusBadgeEl.className = "tier2";
+        } else if (localRacer.driftCharge >= DRIFT_TIER1_TIME) {
+          driftBarFillEl.style.background = "#38bdf8";
+          driftStatusBadgeEl.textContent = "一段藍焰就緒！";
+          driftStatusBadgeEl.className = "tier1";
+        } else {
+          driftBarFillEl.style.background = "#e2e8f0";
+          driftStatusBadgeEl.textContent = "甩尾蓄力中...";
+          driftStatusBadgeEl.className = "";
+        }
+      } else {
+        driftBarFillEl.style.width = "0%";
+        driftBarFillEl.style.background = "#64748b";
+        driftStatusBadgeEl.textContent = "待命";
+        driftStatusBadgeEl.className = "";
+      }
+
       const cpInLap = localRacer.finished
         ? NUM_CHECKPOINTS
         : (localRacer.nextCheckpoint === 0 ? NUM_CHECKPOINTS - 1 : localRacer.nextCheckpoint - 1);
@@ -2877,7 +3317,7 @@
       if (iWon) {
         resultHeadlineEl.textContent = "恭喜奪冠！第 1 名！";
         resultHeadlineEl.className = "headline-win";
-        resultSubtextEl.textContent = `你在「${currentMapDef.name}」以 ${formatTime(localRacer.finishTime)} 撃敗 ${racers.length - 1} 位對手！`;
+        resultSubtextEl.textContent = `你在「${currentMapDef.name}」以 ${formatTime(localRacer.finishTime)} 擊敗 ${racers.length - 1} 位對手！`;
       } else if (localRacer.finished) {
         resultHeadlineEl.textContent = `第 ${myRank} 名完賽！`;
         resultHeadlineEl.className = myRank <= 3 ? "headline-win" : "headline-lose";
@@ -2927,9 +3367,9 @@
     }
 
     // =========================================================================
-    // 多人連線系統（PeerJS WebRTC — 同步載具、地圖與速度）
+    // 多人連線系統（PeerJS WebRTC — 同步賽車、甩尾側滑角、加速尾焰與地圖）
     // =========================================================================
-    const PEER_PREFIX = "aeroracer-v2-";
+    const PEER_PREFIX = "aeroracer-v3-";
     const PEER_OPTIONS = {
       config: {
         iceServers: [
@@ -2944,11 +3384,11 @@
       isHost: false,
       roomCode: "",
       myId: "",
-      myName: "戰機駕駛",
+      myName: "賽車手",
       peer: null,
       hostConn: null,
       guestConns: new Map(),
-      roster: [], // [{ id, name, vehicleId }]
+      roster: [],
       syncAccum: 0
     };
 
@@ -3046,8 +3486,8 @@
           if (!mpState.roster.some((p) => p.id === fromPeerId)) {
             mpState.roster.push({
               id: fromPeerId,
-              name: String(data.name || "玩家").slice(0, 10),
-              vehicleId: data.vehicleId || "interceptor"
+              name: String(data.name || "車手").slice(0, 10),
+              vehicleId: data.vehicleId || "formula"
             });
           }
           renderMpRoster();
@@ -3056,7 +3496,7 @@
         } else if (data.type === "SET_VEHICLE") {
           const item = mpState.roster.find((p) => p.id === fromPeerId);
           if (item) {
-            item.vehicleId = data.vehicleId || "interceptor";
+            item.vehicleId = data.vehicleId || "formula";
             renderMpRoster();
             broadcastFromHost({ type: "LOBBY_UPDATE", roster: mpState.roster });
           }
@@ -3073,7 +3513,7 @@
         } else if (data.type === "LOBBY_UPDATE") {
           mpState.roster = data.roster || [];
           renderMpRoster();
-          setMpStatus("已加入房間！你可以在上方先換載具，等待房主開始比賽...");
+          setMpStatus("已加入房間！你可以在上方先換賽車，等待房主開始比賽...");
         } else if (data.type === "START_RACE") {
           mpState.roster = data.roster || mpState.roster;
           startMultiplayerRace(mpState.roster, data.mapId, data.speedPreset);
@@ -3095,8 +3535,9 @@
       r.netTargetX = st.x;
       r.netTargetZ = st.z;
       r.netTargetYaw = st.yaw;
-      r.netTargetRoll = st.roll || 0;
+      r.netTargetDriftAngle = st.driftAngle || 0;
       r.netTargetSpeed = st.speed || 0;
+      r.netTargetBoostTier = st.boostTier || 0;
       r.lap = st.lap || r.lap;
       r.completedCheckpoints = st.completedCheckpoints ?? r.completedCheckpoints;
       r.progressScore = st.progressScore ?? r.progressScore;
@@ -3125,7 +3566,7 @@
         return;
       }
       leaveMultiplayer();
-      const myName = (mpNameInput.value || "").trim() || "房主駕駛";
+      const myName = (mpNameInput.value || "").trim() || "房主車手";
       mpState.myName = myName;
       mpState.isHost = true;
       mpState.active = true;
@@ -3189,7 +3630,7 @@
       }
 
       leaveMultiplayer();
-      const myName = (mpNameInput.value || "").trim() || "挑戰者";
+      const myName = (mpNameInput.value || "").trim() || "挑戰車手";
       mpState.myName = myName;
       mpState.isHost = false;
       mpState.active = true;
@@ -3246,8 +3687,9 @@
         x: localRacer.x,
         z: localRacer.z,
         yaw: localRacer.yaw,
-        roll: localRacer.roll,
+        driftAngle: localRacer.driftAngle,
         speed: localRacer.speed,
+        boostTier: localRacer.boostTimer > 0 ? localRacer.boostTier : 0,
         lap: localRacer.lap,
         completedCheckpoints: localRacer.completedCheckpoints,
         progressScore: localRacer.progressScore,
@@ -3261,8 +3703,9 @@
           x: r.type === "remote" ? r.netTargetX : r.x,
           z: r.type === "remote" ? r.netTargetZ : r.z,
           yaw: r.type === "remote" ? r.netTargetYaw : r.yaw,
-          roll: r.type === "remote" ? r.netTargetRoll : r.roll,
+          driftAngle: r.type === "remote" ? r.netTargetDriftAngle : r.driftAngle,
           speed: r.type === "remote" ? r.netTargetSpeed : r.speed,
+          boostTier: r.type === "remote" ? r.netTargetBoostTier : (r.boostTimer > 0 ? r.boostTier : 0),
           lap: r.lap,
           completedCheckpoints: r.completedCheckpoints,
           progressScore: r.progressScore,
@@ -3278,7 +3721,7 @@
     }
 
     // =========================================================================
-    // 建立開始畫面的選車、選地圖、選難度／速度／電腦數量 UI
+    // 開始畫面 UI 互動綁定
     // =========================================================================
     function updateStartButtonLabel() {
       const diffLabel = DIFFICULTY_PRESETS[selectedDifficulty].label;
@@ -3349,7 +3792,6 @@
       });
     });
 
-    // 主要按鈕綁定
     btnStartAi.addEventListener("click", startSinglePlayerRace);
 
     btnOpenMp.addEventListener("click", () => {
@@ -3435,7 +3877,7 @@
     btnBackMenu.addEventListener("click", returnToMenu);
 
     // =========================================================================
-    // 13 台載具彼此柔和推開（避免完全重疊且絕不卡住）
+    // 賽車柔和碰撞推開（不卡車、不重疊）
     // =========================================================================
     function resolveSoftCollisions() {
       const minDist = 3.7;
@@ -3473,7 +3915,7 @@
     setupPreviewScene();
 
     let lastTimestamp = performance.now();
-    let totalHoverTime = 0;
+    let totalAnimTime = 0;
     let firstFinisherAnnounced = false;
 
     function animate(now) {
@@ -3481,7 +3923,7 @@
 
       const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
       lastTimestamp = now;
-      totalHoverTime += dt;
+      totalAnimTime += dt;
 
       if (bannerInfoTimer > 0) {
         bannerInfoTimer -= dt;
@@ -3490,17 +3932,19 @@
         }
       }
 
+      updateDriftParticles(dt);
+
       if (raceState === "menu") {
-        menuOrbitTime += dt * 0.22;
+        menuOrbitTime += dt * 0.24;
         camera.position.set(
-          Math.sin(menuOrbitTime) * 44,
-          19 + Math.sin(menuOrbitTime * 1.4) * 2.5,
-          44 + Math.cos(menuOrbitTime) * 44
+          Math.sin(menuOrbitTime) * 38,
+          14 + Math.sin(menuOrbitTime * 1.4) * 2.0,
+          44 + Math.cos(menuOrbitTime) * 38
         );
-        camera.lookAt(0, 3, 28);
+        camera.lookAt(0, 1.8, 30);
 
         for (const r of racers) {
-          syncRacerVisual(r, totalHoverTime);
+          syncRacerVisual(r, totalAnimTime);
         }
       } else if (raceState === "countdown") {
         firstFinisherAnnounced = false;
@@ -3518,7 +3962,7 @@
         }
 
         for (const r of racers) {
-          syncRacerVisual(r, totalHoverTime);
+          syncRacerVisual(r, totalAnimTime);
         }
         updateFollowCamera(dt, 0);
       } else if (raceState === "racing") {
@@ -3532,7 +3976,12 @@
         raceElapsedTime += dt;
 
         const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-        const localInput = { throttle: keys.up, brake: keys.down, steer: steerInput };
+        const localInput = {
+          throttle: keys.up,
+          brake: keys.down,
+          steer: steerInput,
+          drift: keys.drift
+        };
 
         if (localRacer) {
           const localFinishedNow = stepRacerPhysics(localRacer, localInput, dt, 1.0);
@@ -3556,7 +4005,7 @@
             const aiFinishedNow = stepRacerPhysics(r, aiInput, dt, r.aiSpeedScale);
             if (aiFinishedNow && !firstFinisherAnnounced && !localRacer.finished) {
               firstFinisherAnnounced = true;
-              showTempBanner(`${r.name} 率先完賽！繼續衝線看你的名次！`, 3.5);
+              showTempBanner(`${r.name} 率先衝線！繼續跑完看你的最終名次！`, 3.5);
             }
           }
         }
@@ -3568,8 +4017,9 @@
               r.x += (r.netTargetX - r.x) * netLerp;
               r.z += (r.netTargetZ - r.z) * netLerp;
               r.yaw = lerpAngle(r.yaw, r.netTargetYaw, netLerp);
-              r.roll += (r.netTargetRoll - r.roll) * netLerp;
+              r.driftAngle += (r.netTargetDriftAngle - r.driftAngle) * netLerp;
               r.speed += (r.netTargetSpeed - r.speed) * netLerp;
+              r.wheelSpin += r.speed * dt * 1.85;
             }
           }
           sendNetworkSync(dt);
@@ -3578,7 +4028,7 @@
         resolveSoftCollisions();
 
         for (const r of racers) {
-          syncRacerVisual(r, totalHoverTime);
+          syncRacerVisual(r, totalAnimTime);
         }
 
         updateFollowCamera(dt, localRacer ? localRacer.smoothSteer : 0);
@@ -3593,7 +4043,7 @@
         }
       } else if (raceState === "finished") {
         if (localRacer) {
-          stepRacerPhysics(localRacer, { throttle: false, brake: false, steer: 0 }, dt, 1.0);
+          stepRacerPhysics(localRacer, { throttle: false, brake: false, steer: 0, drift: false }, dt, 1.0);
         }
         if (gameMode === "ai") {
           let anyAiUpdated = false;
@@ -3604,7 +4054,7 @@
               const done = stepRacerPhysics(r, aiInput, dt, r.aiSpeedScale);
               if (done) anyAiUpdated = true;
             } else {
-              stepRacerPhysics(r, { throttle: false, brake: false, steer: 0 }, dt, r.aiSpeedScale);
+              stepRacerPhysics(r, { throttle: false, brake: false, steer: 0, drift: false }, dt, r.aiSpeedScale);
             }
           }
           if (anyAiUpdated) refreshResultTable();
@@ -3616,13 +4066,15 @@
               r.x += (r.netTargetX - r.x) * netLerp;
               r.z += (r.netTargetZ - r.z) * netLerp;
               r.yaw = lerpAngle(r.yaw, r.netTargetYaw, netLerp);
+              r.driftAngle += (r.netTargetDriftAngle - r.driftAngle) * netLerp;
               r.speed += (r.netTargetSpeed - r.speed) * netLerp;
+              r.wheelSpin += r.speed * dt * 1.85;
             }
           }
           sendNetworkSync(dt);
         }
         for (const r of racers) {
-          syncRacerVisual(r, totalHoverTime);
+          syncRacerVisual(r, totalAnimTime);
         }
         updateFollowCamera(dt, 0);
       }

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AERO GT 天際賽車 — 3D 未來科技甩尾賽車</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Crect x='20' y='10' width='24' height='44' rx='8' fill='%2338bdf8'/%3E%3Crect x='13' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='13' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='25' y='22' width='14' height='16' rx='4' fill='%230f172a'/%3E%3C/svg%3E" />
+  <script type="module" crossorigin src="./assets/index-jOqG0TGK.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-p1RQ5K0_.css">
+</head>
+<body>
+  <div id="game-canvas-wrap"></div>
+
+  <!-- ===================== 比賽中 HUD ===================== -->
+  <div id="hud">
+    <div id="hud-top-left" class="hud-panel">
+      <div>
+        <div class="hud-label">圈數</div>
+        <div id="hud-lap" class="hud-value">1 / 3</div>
+      </div>
+      <div class="hud-divider"></div>
+      <div>
+        <div class="hud-label">排名</div>
+        <div id="hud-rank" class="hud-value accent-amber">6 / 13</div>
+      </div>
+    </div>
+
+    <div id="hud-top-right" class="hud-panel">
+      <div class="hud-label">計時</div>
+      <div id="hud-time" class="hud-value">00:00.00</div>
+    </div>
+
+    <div id="hud-banners">
+      <div id="warn-wrongway" class="hud-warning warn-danger">方向相反 — 請調頭</div>
+      <div id="banner-info" class="hud-warning warn-info"></div>
+    </div>
+
+    <div id="hud-bottom-left" class="hud-panel">
+      <canvas id="minimap-canvas" width="160" height="160"></canvas>
+      <div id="hud-cp-line">檢查點 <span id="hud-cp-text">0 / 8</span></div>
+    </div>
+
+    <div id="hud-bottom-right" class="hud-panel">
+      <div class="hud-label">車速</div>
+      <div class="hud-value"><span id="hud-speed">0</span><span class="hud-unit">km/h</span></div>
+      <div class="meter-track"><div id="speed-bar-fill"></div></div>
+
+      <div class="sub-meter">
+        <div class="sub-meter-head">
+          <span>甩尾集氣（空白鍵）</span>
+          <span id="drift-status-badge" class="badge-muted">待命</span>
+        </div>
+        <div class="meter-track slim"><div id="drift-bar-fill"></div></div>
+      </div>
+
+      <div class="sub-meter">
+        <div class="sub-meter-head">
+          <span>氮氣加速（E / N）</span>
+          <span id="nitro-status-badge" class="badge-nitro">60%</span>
+        </div>
+        <div class="meter-track"><div id="nitro-bar-fill"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 倒數 3 秒 ===================== -->
+  <div id="countdown-overlay">
+    <div id="countdown-text">3</div>
+  </div>
+
+  <!-- ===================== AAA 3D 展示間主選單 ===================== -->
+  <div id="menu-shell">
+    <!-- 頂部現代賽車導覽列 -->
+    <header class="menu-topbar">
+      <div class="brand-cluster">
+        <div class="brand-mark">AERO<span>GT</span></div>
+        <div class="brand-sub">
+          <div class="brand-zh">天際賽車</div>
+          <div class="brand-meta">TYPE-S CIRCUIT · V5</div>
+        </div>
+      </div>
+
+      <nav class="menu-nav" aria-label="主選單分頁">
+        <button class="nav-tab active" type="button" data-tab="race">競速模式</button>
+        <button class="nav-tab" type="button" data-tab="garage">車庫改裝</button>
+        <button class="nav-tab" type="button" data-tab="tracks">選擇賽道</button>
+        <button class="nav-tab" type="button" data-tab="online">多人連線</button>
+        <button class="nav-tab" type="button" data-tab="controls">操作說明</button>
+      </nav>
+
+      <div class="topbar-pill">
+        <span class="live-dot"></span>
+        <span id="topbar-map-name">白銀高空測試場</span>
+      </div>
+    </header>
+
+    <!-- 左側懸浮玻璃操作艙（右側保持完全通透，完整欣賞 3D 賽車與陽光賽道！） -->
+    <aside class="menu-dock">
+      <!-- 分頁 1：競速模式 -->
+      <section class="tab-pane active" data-pane="race">
+        <div class="pane-kicker">SINGLE PLAYER GRAND PRIX</div>
+        <h2 class="pane-title">單人競速出賽</h2>
+
+        <div class="loadout-summary">
+          <button type="button" class="summary-chip" id="chip-goto-garage">
+            <span class="chip-label">出賽車輛</span>
+            <strong id="summary-car-name">極光方程式</strong>
+            <span class="chip-arrow">更換 ›</span>
+          </button>
+          <button type="button" class="summary-chip" id="chip-goto-tracks">
+            <span class="chip-label">比賽賽道</span>
+            <strong id="summary-map-name">白銀高空測試場</strong>
+            <span class="chip-arrow">更換 ›</span>
+          </button>
+        </div>
+
+        <div class="control-group">
+          <div class="group-label">電腦難度</div>
+          <div id="diff-pills" class="seg-group">
+            <button class="seg-btn" type="button" data-diff="easy">簡單</button>
+            <button class="seg-btn selected" type="button" data-diff="normal">普通</button>
+            <button class="seg-btn" type="button" data-diff="hard">困難</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="group-label">速度手感</div>
+          <div id="speed-pills" class="seg-group">
+            <button class="seg-btn" type="button" data-speed="chill">慢速好控</button>
+            <button class="seg-btn selected" type="button" data-speed="standard">標準順手</button>
+            <button class="seg-btn" type="button" data-speed="fast">高速刺激</button>
+          </div>
+        </div>
+
+        <div class="control-group">
+          <div class="group-label">電腦對手數量</div>
+          <div id="aicount-pills" class="seg-group">
+            <button class="seg-btn" type="button" data-count="1">1 台</button>
+            <button class="seg-btn" type="button" data-count="6">6 台</button>
+            <button class="seg-btn selected" type="button" data-count="12">12 台</button>
+          </div>
+        </div>
+
+        <div class="quick-keys">
+          <span><kbd>WASD</kbd>／<kbd>方向鍵</kbd> 駕駛</span>
+          <span><kbd class="k-gold">空白鍵</kbd> 甩尾</span>
+          <span><kbd class="k-nitro">E</kbd>/<kbd class="k-nitro">N</kbd> 氮氣</span>
+        </div>
+
+        <button id="btn-start-ai" class="cta-launch" type="button">
+          <span class="cta-main">開始比賽</span>
+          <span id="cta-sub" class="cta-sub">12 台電腦 · 普通 · 3 圈</span>
+        </button>
+      </section>
+
+      <!-- 分頁 2：車庫改裝 -->
+      <section class="tab-pane" data-pane="garage">
+        <div class="pane-kicker">VEHICLE GARAGE &amp; PAINT</div>
+        <h2 class="pane-title">選擇賽車與烤漆</h2>
+        <div id="vehicle-picker" class="card-stack"></div>
+
+        <div class="paint-section">
+          <div class="group-label">車身塗裝烤漆</div>
+          <div id="paint-picker" class="paint-row"></div>
+        </div>
+      </section>
+
+      <!-- 分頁 3：選擇賽道 -->
+      <section class="tab-pane" data-pane="tracks">
+        <div class="pane-kicker">CIRCUIT SELECTION</div>
+        <h2 class="pane-title">選擇比賽賽道</h2>
+        <div id="map-picker" class="card-stack"></div>
+      </section>
+
+      <!-- 分頁 4：多人連線 -->
+      <section class="tab-pane" data-pane="online">
+        <div class="pane-kicker">ONLINE MULTIPLAYER · 2–4 PLAYERS</div>
+        <h2 class="pane-title">多人連線對戰</h2>
+
+        <div class="mp-field">
+          <label for="mp-name-input">車手暱稱</label>
+          <input id="mp-name-input" class="mp-input" type="text" maxlength="10" value="賽車手" />
+        </div>
+
+        <div id="mp-choice-row" class="mp-actions-col">
+          <button id="btn-mp-host" class="action-btn primary" type="button">建立連線房間（當房主）</button>
+          <div class="mp-join-bar">
+            <input id="mp-code-input" class="mp-input code-input" type="text" maxlength="6" placeholder="輸入房號" />
+            <button id="btn-mp-join" class="action-btn accent" type="button">加入房間</button>
+          </div>
+        </div>
+
+        <div id="mp-room-code-box" class="room-code-card">
+          <div>
+            <div class="room-code-label">房間代碼</div>
+            <div id="mp-room-code-value" class="room-code-num">----</div>
+          </div>
+          <div class="room-code-btns">
+            <button id="btn-mp-copy" class="mini-btn" type="button">複製代碼</button>
+            <button id="btn-mp-copy-link" class="mini-btn primary" type="button">複製邀請連結</button>
+          </div>
+        </div>
+
+        <div id="mp-status" class="mp-status-box">建立房間取得代碼，或輸入朋友房號即可連線競速。</div>
+        <ul id="mp-player-list" class="mp-roster"></ul>
+
+        <div id="mp-lobby-actions" class="mp-actions-col" style="display: none;">
+          <button id="btn-mp-start" class="action-btn primary" type="button" disabled>開始連線比賽（需至少 2 人）</button>
+          <button id="btn-mp-leave" class="action-btn ghost" type="button">離開房間</button>
+        </div>
+      </section>
+
+      <!-- 分頁 5：操作說明 -->
+      <section class="tab-pane" data-pane="controls">
+        <div class="pane-kicker">DRIVING MANUAL</div>
+        <h2 class="pane-title">操作與玩法說明</h2>
+        <div class="manual-list">
+          <div class="manual-item">
+            <div class="manual-keys"><kbd>↑</kbd> <kbd>W</kbd></div>
+            <div><strong>加速前進</strong><br /><span>平順加速，放開會自然滑行減速。</span></div>
+          </div>
+          <div class="manual-item">
+            <div class="manual-keys"><kbd>↓</kbd> <kbd>S</kbd></div>
+            <div><strong>煞車 ／ 倒車</strong><br /><span>高速時煞車，停穩後繼續按即倒車。</span></div>
+          </div>
+          <div class="manual-item">
+            <div class="manual-keys"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd></div>
+            <div><strong>左右轉彎</strong><br /><span>靜止時無法原地轉彎，起跑後即可轉向。</span></div>
+          </div>
+          <div class="manual-item">
+            <div class="manual-keys"><kbd class="k-gold">空白鍵</kbd> <kbd class="k-gold">Shift</kbd></div>
+            <div><strong>向量甩尾過彎</strong><br /><span>入彎按住即可貼地小幅橫滑、可反打微調弧度；放開 0.25 秒平滑回正並觸發藍焰／金焰出彎加速！</span></div>
+          </div>
+          <div class="manual-item">
+            <div class="manual-keys"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> <kbd class="k-nitro">X</kbd></div>
+            <div><strong>氮氣加速</strong><br /><span>按住噴射極速紫藍氮氣！甩尾與跑完一圈皆會大幅補充氮氣。</span></div>
+          </div>
+        </div>
+        <p class="manual-footnote">
+          • 勝負規則：依序通過 8 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝（倒車與抄近路不計圈）。<br />
+          • 跑道邊界設有實體護欄與科技圍欄，擦撞會冒火花並沿牆導回賽道，絕不卡死。
+        </p>
+      </section>
+    </aside>
+
+    <!-- 右下角展示台車輛性能浮標（懸浮於通透 3D 展示空間下方） -->
+    <div id="showroom-spotlight" class="showroom-spotlight">
+      <div class="spotlight-top">
+        <div>
+          <div id="spotlight-en" class="spotlight-en">AERO FORMULA-X</div>
+          <div id="spotlight-zh" class="spotlight-zh">極光方程式</div>
+        </div>
+        <span id="spotlight-tag" class="spotlight-tag">平衡 F1 賽車</span>
+      </div>
+      <div class="stat-bars">
+        <div class="stat-row"><span>極速</span><div class="stat-track"><div id="stat-speed" class="stat-fill"></div></div></div>
+        <div class="stat-row"><span>加速</span><div class="stat-track"><div id="stat-accel" class="stat-fill"></div></div></div>
+        <div class="stat-row"><span>操控</span><div class="stat-track"><div id="stat-handling" class="stat-fill"></div></div></div>
+        <div class="stat-row"><span>甩尾</span><div class="stat-track"><div id="stat-drift" class="stat-fill"></div></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 結果畫面 ===================== -->
+  <div id="result-screen" class="result-overlay">
+    <div class="result-card">
+      <div class="pane-kicker">RACE FINISHED · 比賽結果</div>
+      <div id="result-headline" class="result-headline win">恭喜奪冠！第 1 名！</div>
+      <div id="result-subtext" class="result-subtext">你率先跑完 3 圈！</div>
+
+      <div class="result-table-wrap">
+        <table class="result-table">
+          <thead>
+            <tr>
+              <th>名次</th>
+              <th>車手</th>
+              <th>賽車</th>
+              <th>狀態 ／ 總時間</th>
+            </tr>
+          </thead>
+          <tbody id="result-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="lap-splits-box" class="lap-splits"></div>
+
+      <div class="result-btns">
+        <button id="btn-play-again" class="cta-launch compact" type="button">再玩一次</button>
+        <button id="btn-back-menu" class="action-btn ghost big" type="button">回到主選單（車庫／換地圖）</button>
+      </div>
+      <div id="result-mp-wait" class="mp-wait-note" style="display: none;">
+        等待房主按下「再玩一次」，或按「回到主選單」離開房間。
+      </div>
+    </div>
+  </div>
+
+</body>
+</html>

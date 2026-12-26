@@ -46,7 +46,7 @@
 
       <div class="sub-meter">
         <div class="sub-meter-head">
-          <span>甩尾集氣（空白鍵）</span>
+          <span>甩尾集氣（空白鍵 / B）</span>
           <span id="drift-status-badge" class="badge-muted">待命</span>
         </div>
         <div class="meter-track slim"><div id="drift-bar-fill"></div></div>
@@ -54,7 +54,7 @@
 
       <div class="sub-meter">
         <div class="sub-meter-head">
-          <span>氮氣加速（E / N）</span>
+          <span>氮氣加速（E / Y）</span>
           <span id="nitro-status-badge" class="badge-nitro">60%</span>
         </div>
         <div class="meter-track"><div id="nitro-bar-fill"></div></div>
@@ -75,7 +75,7 @@
         <div class="brand-mark">AERO<span>GT</span></div>
         <div class="brand-sub">
           <div class="brand-zh">天際賽車</div>
-          <div class="brand-meta">TUNING &amp; AUDIO · V7</div>
+          <div class="brand-meta">GAMEPAD &amp; TUNING · V8</div>
         </div>
       </div>
 
@@ -88,6 +88,10 @@
       </nav>
 
       <div class="topbar-right">
+        <div id="gamepad-pill" class="gamepad-pill" title="插上或藍牙配對 Xbox / PS / Switch 手把後按任意鍵即可自動偵測">
+          <span class="gp-icon">🎮</span>
+          <span id="gamepad-pill-text">支援手把</span>
+        </div>
         <div class="audio-pill" title="調整遊戲音效音量或按 M 靜音">
           <button id="btn-audio-mute" class="audio-icon-btn" type="button" aria-label="切換靜音">🔊</button>
           <input id="audio-volume-slider" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="主音量" />
@@ -150,7 +154,7 @@
           <span><kbd>WASD</kbd>／<kbd>方向鍵</kbd> 駕駛</span>
           <span><kbd class="k-gold">空白鍵</kbd> 甩尾</span>
           <span><kbd class="k-nitro">E</kbd>/<kbd class="k-nitro">N</kbd> 氮氣</span>
-          <span><kbd>M</kbd> 靜音</span>
+          <span><kbd class="k-gp">🎮 手把</kbd> 即插即玩</span>
         </div>
 
         <button id="btn-start-ai" class="cta-launch" type="button">
@@ -242,33 +246,37 @@
 
       <!-- 分頁 5：操作說明 -->
       <section class="tab-pane" data-pane="controls">
-        <div class="pane-kicker">DRIVING MANUAL</div>
-        <h2 class="pane-title">操作與玩法說明</h2>
+        <div class="pane-kicker">DRIVING MANUAL · KEYBOARD &amp; GAMEPAD</div>
+        <h2 class="pane-title">鍵盤與手把操作說明</h2>
         <div class="manual-list">
           <div class="manual-item">
-            <div class="manual-keys"><kbd>↑</kbd> <kbd>W</kbd></div>
-            <div><strong>加速前進</strong><br /><span>平順加速，放開會自然滑行減速；倒數時按住可原地催油門！</span></div>
+            <div class="manual-keys"><kbd>↑</kbd> <kbd>W</kbd> ／ <kbd class="k-gp">RT / R2</kbd> <kbd class="k-gp">A / ✕</kbd></div>
+            <div><strong>加速前進（手把支援類比油門）</strong><br /><span>輕按微調速度、重壓全速衝刺；倒數時按油門可原地催轉速！</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd>↓</kbd> <kbd>S</kbd></div>
-            <div><strong>煞車 ／ 倒車</strong><br /><span>高速時煞車，停穩後繼續按即倒車。</span></div>
+            <div class="manual-keys"><kbd>↓</kbd> <kbd>S</kbd> ／ <kbd class="k-gp">LT / L2</kbd> <kbd class="k-gp">X / □</kbd></div>
+            <div><strong>煞車 ／ 倒車（手把類比煞車）</strong><br /><span>高速時煞車，停穩後繼續按即倒車。</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd>←</kbd> <kbd>→</kbd> / <kbd>A</kbd> <kbd>D</kbd></div>
-            <div><strong>左右轉彎</strong><br /><span>靜止時無法原地轉彎，起跑後即可轉向。</span></div>
+            <div class="manual-keys"><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd> ／ <kbd class="k-gp">左搖桿</kbd></div>
+            <div><strong>左右轉彎</strong><br /><span>手把左搖桿細膩類比轉向，也可用十字鍵微調。</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd class="k-gold">空白鍵</kbd> <kbd class="k-gold">Shift</kbd></div>
-            <div><strong>街頭鐘擺連甩</strong><br /><span>入彎按住即可大角度拉煙橫移＋輪胎尖叫，左右反打就能 S 彎連甩；放開 0.28 秒平順回正並觸發藍焰／金焰加速！</span></div>
+            <div class="manual-keys"><kbd class="k-gold">空白鍵</kbd> <kbd class="k-gold">Shift</kbd> ／ <kbd class="k-gp">B / ○</kbd> <kbd class="k-gp">LB / L1</kbd></div>
+            <div><strong>街頭鐘擺連甩</strong><br /><span>入彎按住拉煙橫移＋手把震動回饋，左右反打就能 S 彎連甩！</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> <kbd class="k-nitro">X</kbd> ／ <kbd>M</kbd></div>
-            <div><strong>氮氣噴射 ／ 靜音切換</strong><br /><span>按住噴射紫藍氮氣；按 M 鍵可隨時開關賽車音效。</span></div>
+            <div class="manual-keys"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> ／ <kbd class="k-gp">Y / △</kbd> <kbd class="k-gp">RB / R1</kbd></div>
+            <div><strong>氮氣加速</strong><br /><span>按住噴射紫藍氮氣！甩尾與跑完一圈皆會大幅補充氮氣。</span></div>
+          </div>
+          <div class="manual-item">
+            <div class="manual-keys"><kbd class="k-gp">LB / RB</kbd> <kbd class="k-gp">右搖桿</kbd> <kbd class="k-gp">Start</kbd> ／ <kbd>M</kbd></div>
+            <div><strong>手把選單導覽與快捷</strong><br /><span>選單可用 LB/RB 換頁、十字鍵＋A 選取、右搖桿 360° 賞車、RT 催油門、Start 直接開賽、Select 或 M 靜音。</span></div>
           </div>
         </div>
         <p class="manual-footnote">
-          • 勝負規則：依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝（倒車與抄近路不計圈）。<br />
-          • 所有車庫外觀與性能改裝會自動儲存，下次開網頁直接保留你的戰車！
+          • 支援 Xbox / PlayStation DualSense / Switch Pro 等標準藍牙或 USB 手把（插上後按任意鍵自動連線）。<br />
+          • 依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝；所有改裝會自動存檔。
         </p>
       </section>
     </aside>
@@ -288,7 +296,7 @@
         <div class="stat-row"><span>操控</span><div class="stat-track"><div id="stat-handling" class="stat-fill"></div></div><em id="stat-handling-val">88</em></div>
         <div class="stat-row"><span>甩尾</span><div class="stat-track"><div id="stat-drift" class="stat-fill"></div></div><em id="stat-drift-val">86</em></div>
       </div>
-      <div class="orbit-hint">拖曳右側空白畫面可 360° 旋轉賞車</div>
+      <div class="orbit-hint">拖曳空白畫面或推手把右搖桿可 360° 旋轉賞車</div>
     </div>
   </div>
 

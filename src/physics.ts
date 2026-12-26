@@ -244,9 +244,16 @@ export function stepRacerPhysics(
         : GAME_CONFIG.driftBoostTier1 + modMult.miniTurboBonus
       : 1.0;
 
+  const throttleVal =
+    typeof input.throttle === "number" ? clamp(input.throttle, 0, 1) : input.throttle ? 1 : 0;
+  const brakeVal =
+    typeof input.brake === "number" ? clamp(input.brake, 0, 1) : input.brake ? 1 : 0;
+  const hasThrottle = throttleVal > 0.04;
+  const hasBrake = brakeVal > 0.04;
+
   const wasNitro = racer.isNitro;
   const minNitroStart = racer.isNitro ? 0.5 : 5.0;
-  racer.isNitro = !!(input.nitro && racer.nitro > minNitroStart && vFwd > 4 && !input.brake);
+  racer.isNitro = !!(input.nitro && racer.nitro > minNitroStart && vFwd > 4 && !hasBrake);
   if (racer.isNitro && !wasNitro) {
     soundCb?.onNitroIgnite?.();
   }
@@ -274,11 +281,11 @@ export function stepRacerPhysics(
   // 3. 轉向平滑過濾
   const steerRamp = 1 - Math.exp(-12.5 * dt);
   racer.smoothSteer += (input.steer - racer.smoothSteer) * steerRamp;
-  racer.isBraking = !!(input.brake && vFwd > 1.0);
+  racer.isBraking = !!(hasBrake && vFwd > 1.0);
 
   // 4. 自由街頭甩尾狀態機（不鎖死方向，可隨時左右鐘擺連甩！）
   const minDriftSpeed = baseMax * 0.24;
-  const wantsDrift = !!(input.drift && vFwd > minDriftSpeed && !input.brake);
+  const wantsDrift = !!(input.drift && vFwd > minDriftSpeed && !hasBrake);
 
   if (wantsDrift) {
     if (!racer.isDrifting) {
@@ -388,7 +395,7 @@ export function stepRacerPhysics(
     vFwd += shedLat * (racer.isDrifting ? 0.58 : 0.68);
   }
 
-  // 8. 縱向油門／煞車／倒車／氮氣推力
+  // 8. 縱向油門／煞車／倒車／氮氣推力（支援手把類比板機力道！）
   const effectiveMax = (racer.onCurb ? baseMax * curbRatio : baseMax) * combinedBoostMult;
   const effectiveReverseMax = baseMax * 0.34;
   const accelBoostMult = racer.isNitro
@@ -397,18 +404,22 @@ export function stepRacerPhysics(
       ? 1.75 + modMult.miniTurboBonus * 2
       : 1.0;
 
-  if ((input.throttle || racer.isNitro) && !input.brake) {
+  if ((hasThrottle || racer.isNitro) && !hasBrake) {
+    const driveStrength = racer.isNitro ? 1.0 : throttleVal;
+    const throttleCap = racer.isNitro ? effectiveMax : effectiveMax * (0.35 + 0.65 * driveStrength);
     if (vFwd < 0) {
-      vFwd = Math.min(0, vFwd + brakeForce * dt);
-    } else if (vFwd < effectiveMax) {
+      vFwd = Math.min(0, vFwd + brakeForce * Math.max(0.5, driveStrength) * dt);
+    } else if (vFwd < throttleCap) {
       const headroom = clamp(1 - (vFwd / (effectiveMax * 1.32)) * 0.26, 0.52, 1);
-      vFwd = Math.min(effectiveMax, vFwd + baseAccel * accelBoostMult * headroom * dt);
+      vFwd = Math.min(throttleCap, vFwd + baseAccel * accelBoostMult * driveStrength * headroom * dt);
+    } else if (vFwd > throttleCap + 0.5 && !racer.isNitro && racer.boostTimer <= 0) {
+      vFwd *= Math.exp(-GAME_CONFIG.coastDrag * 0.65 * dt);
     }
-  } else if (input.brake && !input.throttle) {
+  } else if (hasBrake && !hasThrottle) {
     if (vFwd > 0.6) {
-      vFwd = Math.max(0, vFwd - brakeForce * dt);
+      vFwd = Math.max(0, vFwd - brakeForce * brakeVal * dt);
     } else {
-      vFwd = Math.max(-effectiveReverseMax, vFwd - baseAccel * 0.72 * dt);
+      vFwd = Math.max(-effectiveReverseMax * brakeVal, vFwd - baseAccel * 0.72 * brakeVal * dt);
     }
   } else {
     vFwd *= Math.exp(-GAME_CONFIG.coastDrag * dt);
@@ -497,10 +508,10 @@ export function stepRacerPhysics(
     ? 0.072
     : racer.boostTimer > 0
       ? 0.052
-      : input.throttle
-        ? 0.025
+      : hasThrottle
+        ? 0.025 * throttleVal
         : racer.isBraking
-          ? -0.045
+          ? -0.045 * Math.max(0.4, brakeVal)
           : 0;
   const bodyDamp = 1 - Math.exp(-10 * dt);
   racer.roll += (rollTarget - racer.roll) * bodyDamp;

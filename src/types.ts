@@ -134,8 +134,8 @@ export interface RaceCarVisual {
 }
 
 export interface RacerInput {
-  throttle: boolean;
-  brake: boolean;
+  throttle: boolean | number;
+  brake: boolean | number;
   steer: number;
   drift: boolean;
   nitro: boolean;

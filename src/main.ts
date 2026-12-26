@@ -22,6 +22,7 @@ import {
   getVehicleDef
 } from "./data";
 import { EffectsManager } from "./effects";
+import { GamepadManager, type GamepadFrameState } from "./gamepad";
 import { buildTrackSvgPreview, drawRaceMinimap } from "./minimap";
 import {
   BODYKIT_OPTIONS,
@@ -102,6 +103,8 @@ const countdownTextEl = byId<HTMLDivElement>("countdown-text");
 
 const menuShellEl = byId<HTMLDivElement>("menu-shell");
 const topbarMapNameEl = byId<HTMLSpanElement>("topbar-map-name");
+const gamepadPillEl = byId<HTMLDivElement>("gamepad-pill");
+const gamepadPillTextEl = byId<HTMLSpanElement>("gamepad-pill-text");
 const btnAudioMute = byId<HTMLButtonElement>("btn-audio-mute");
 const audioVolumeSlider = byId<HTMLInputElement>("audio-volume-slider");
 const summaryCarNameEl = byId<HTMLElement>("summary-car-name");
@@ -1556,13 +1559,142 @@ function syncMultiplayerTick(dt: number): void {
   mp.tickSync(dt, mySnapshot, allStates);
 }
 
+// ============================================================================
+// 遊戲手把支援（Xbox / PS / Switch Pro 類比駕駛＋震動＋選單導覽）
+// ============================================================================
+const MENU_TAB_ORDER = ["race", "garage", "tracks", "online", "controls"] as const;
+let gpFocusedEl: HTMLElement | null = null;
+
+function clearGamepadFocus(): void {
+  if (gpFocusedEl) {
+    gpFocusedEl.classList.remove("gp-focus");
+    gpFocusedEl = null;
+  }
+}
+
+window.addEventListener("pointermove", clearGamepadFocus, { passive: true });
+
+function getActiveMenuButtons(): HTMLButtonElement[] {
+  const activePane = document.querySelector<HTMLElement>(".tab-pane.active");
+  if (!activePane) return [];
+  const list = Array.from(activePane.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"));
+  return list.filter((btn) => btn.offsetParent !== null);
+}
+
+function setGamepadFocus(el: HTMLElement | null): void {
+  clearGamepadFocus();
+  if (!el) return;
+  gpFocusedEl = el;
+  gpFocusedEl.classList.add("gp-focus");
+  gpFocusedEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function getCurrentMenuTabIndex(): number {
+  const active = document.querySelector<HTMLButtonElement>(".nav-tab.active");
+  const tabName = active?.dataset.tab || "race";
+  const idx = MENU_TAB_ORDER.indexOf(tabName as (typeof MENU_TAB_ORDER)[number]);
+  return idx >= 0 ? idx : 0;
+}
+
+const gamepad = new GamepadManager({
+  onConnectionChange: (connected, label) => {
+    if (connected) {
+      gamepadPillEl.classList.add("connected");
+      gamepadPillTextEl.textContent = label || "手把已連線";
+      sound.playUiClick();
+      if (raceState !== "menu") {
+        showTempBanner(`🎮 已連線手把：${label || "遊戲手把"}`, 2.8);
+      }
+    } else {
+      gamepadPillEl.classList.remove("connected");
+      gamepadPillTextEl.textContent = "支援手把";
+      clearGamepadFocus();
+      if (raceState !== "menu") {
+        showTempBanner("🎮 手把已斷線，可改用鍵盤繼續駕駛", 2.8);
+      }
+    }
+  }
+});
+
+function handleGamepadMenuInput(gp: GamepadFrameState): void {
+  if (!gp.connected) return;
+
+  if (gp.tabPrev || gp.tabNext) {
+    sound.unlock();
+    sound.playUiClick();
+    const cur = getCurrentMenuTabIndex();
+    const next = (cur + (gp.tabNext ? 1 : -1) + MENU_TAB_ORDER.length) % MENU_TAB_ORDER.length;
+    switchMenuTab(MENU_TAB_ORDER[next]);
+    const btns = getActiveMenuButtons();
+    setGamepadFocus(btns[0] ?? null);
+    return;
+  }
+
+  if (gp.revPressed) {
+    sound.unlock();
+    triggerShowroomRev();
+    gamepad.rumble(0.28, 0.45, 220, 80);
+  }
+
+  if (gp.startPressed) {
+    sound.unlock();
+    if (gameMode === "mp" && mp.active) {
+      if (mp.isHost && mp.roster.length >= 2) {
+        mp.hostStartRace(selectedMapId, selectedSpeedPreset);
+      }
+    } else {
+      startSinglePlayerRace();
+    }
+    return;
+  }
+
+  if (gp.navUp || gp.navDown || gp.navLeft || gp.navRight) {
+    sound.unlock();
+    const btns = getActiveMenuButtons();
+    if (btns.length === 0) return;
+    const curIdx = gpFocusedEl ? btns.indexOf(gpFocusedEl as HTMLButtonElement) : -1;
+    const delta = gp.navDown || gp.navRight ? 1 : -1;
+    const nextIdx = curIdx < 0 ? 0 : (curIdx + delta + btns.length) % btns.length;
+    setGamepadFocus(btns[nextIdx]);
+    sound.playUiClick();
+  }
+
+  if (gp.confirm) {
+    sound.unlock();
+    const btns = getActiveMenuButtons();
+    if (gpFocusedEl && btns.includes(gpFocusedEl as HTMLButtonElement)) {
+      gpFocusedEl.click();
+      // 點擊後部分車庫區塊會重繪 DOM，嘗試恢復焦點到有效按鈕
+      window.setTimeout(() => {
+        if (gpFocusedEl && !document.body.contains(gpFocusedEl)) {
+          const fresh = getActiveMenuButtons();
+          setGamepadFocus(fresh[0] ?? null);
+        }
+      }, 0);
+    } else if (btns.length > 0) {
+      setGamepadFocus(btns[0]);
+      sound.playUiClick();
+    }
+  }
+}
+
 const physicsSoundCallbacks: PhysicsSoundCallbacks = {
-  onWallHit: (strength) => sound.playWallHit(strength),
-  onMiniTurbo: (tier) => sound.playMiniTurbo(tier),
-  onNitroIgnite: () => sound.playNitroIgnite(),
+  onWallHit: (strength) => {
+    sound.playWallHit(strength);
+    gamepad.rumble(clamp(strength * 0.85, 0.25, 0.9), clamp(strength, 0.35, 1.0), 140, 120);
+  },
+  onMiniTurbo: (tier) => {
+    sound.playMiniTurbo(tier);
+    gamepad.rumble(tier >= 2 ? 0.45 : 0.25, tier >= 2 ? 0.72 : 0.45, tier >= 2 ? 220 : 140, 80);
+  },
+  onNitroIgnite: () => {
+    sound.playNitroIgnite();
+    gamepad.rumble(0.42, 0.68, 200, 80);
+  },
   onCheckpoint: () => sound.playCheckpoint(),
   onLapComplete: (isFinalLap) => {
     sound.playLapComplete(isFinalLap);
+    gamepad.rumble(0.25, 0.45, 160, 80);
     if (isFinalLap) showTempBanner("最後一圈！全力衝刺！", 2.6);
   }
 };
@@ -1589,6 +1721,11 @@ function animate(now: number): void {
   lastTimestamp = now;
   totalAnimTime += dt;
 
+  const gp = gamepad.poll(dt);
+  if (gp.mutePressed) {
+    handleToggleMute();
+  }
+
   if (bannerInfoTimer > 0) {
     bannerInfoTimer -= dt;
     if (bannerInfoTimer <= 0) {
@@ -1599,8 +1736,14 @@ function animate(now: number): void {
   effects.update(dt);
 
   if (raceState === "menu") {
+    handleGamepadMenuInput(gp);
+
     if (showroomRevTimer > 0) {
       showroomRevTimer = Math.max(0, showroomRevTimer - dt);
+    }
+    if (Math.abs(gp.rightStickX) > 0.02) {
+      menuOrbitAngle -= gp.rightStickX * dt * 2.3;
+      menuDragPauseTimer = 2.6;
     }
     if (menuDragPauseTimer > 0) {
       menuDragPauseTimer = Math.max(0, menuDragPauseTimer - dt);
@@ -1640,6 +1783,7 @@ function animate(now: number): void {
       countdownTextEl.textContent = "出發！";
       goBannerTimer = 0.75;
       stepNow = 0;
+      gamepad.rumble(0.35, 0.55, 180, 50);
     }
 
     if (stepNow !== lastCountdownStep) {
@@ -1648,10 +1792,11 @@ function animate(now: number): void {
     }
 
     if (localRacer) {
+      const revving = keys.up || gp.throttle > 0.15;
       sound.updateContinuous({
         active: true,
         speedRatio: 0,
-        throttle: keys.up,
+        throttle: revving,
         braking: false,
         isDrifting: false,
         slipRad: 0,
@@ -1682,11 +1827,26 @@ function animate(now: number): void {
       sound: physicsSoundCallbacks
     };
 
-    const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    const kbSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    const mergedSteer = Math.abs(gp.steer) > 0.01 ? gp.steer : kbSteer;
+    const mergedThrottle = Math.max(keys.up ? 1 : 0, gp.throttle);
+    const mergedBrake = Math.max(keys.down ? 1 : 0, gp.brake);
+    const mergedDrift = keys.drift || gp.drift;
+    const mergedNitro = keys.nitro || gp.nitro;
+
     if (localRacer) {
+      if (gp.connected && (gp.throttle > 0.1 || gp.drift || gp.nitro)) {
+        sound.unlock();
+      }
       const localFinishedNow = stepRacerPhysics(
         localRacer,
-        { throttle: keys.up, brake: keys.down, steer: steerInput, drift: keys.drift, nitro: keys.nitro },
+        {
+          throttle: mergedThrottle,
+          brake: mergedBrake,
+          steer: mergedSteer,
+          drift: mergedDrift,
+          nitro: mergedNitro
+        },
         dt,
         1.0,
         physicsCtx
@@ -1698,13 +1858,19 @@ function animate(now: number): void {
         finishHoldTimer = 0.55;
       }
 
+      // 甩尾輪胎滑移輕微震動回饋
+      if (gp.connected && localRacer.isDrifting && Math.abs(localRacer.slipAngle) > 0.16 && Math.abs(localRacer.speed) > 16) {
+        const slideMag = clamp(Math.abs(localRacer.slipAngle) / 0.65, 0.2, 1.0);
+        gamepad.rumble(0.06 * slideMag, 0.24 * slideMag, 85, 110);
+      }
+
       const sPreset = SPEED_PRESETS[activeSpeedPreset];
       const modMult = computeModMultipliers(localRacer.mods);
       const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult * localRacer.vehicleDef.speedMult * modMult.speedMult;
       sound.updateContinuous({
         active: true,
         speedRatio: Math.abs(localRacer.speed) / (refMax || 1),
-        throttle: keys.up,
+        throttle: mergedThrottle > 0.08,
         braking: localRacer.isBraking,
         isDrifting: localRacer.isDrifting,
         slipRad: localRacer.slipAngle,
@@ -1742,7 +1908,10 @@ function animate(now: number): void {
       syncMultiplayerTick(dt);
     }
 
-    resolveSoftCollisions(racers, () => sound.playCarBump());
+    resolveSoftCollisions(racers, () => {
+      sound.playCarBump();
+      gamepad.rumble(0.38, 0.48, 95, 160);
+    });
     for (const r of racers) syncRacerVisual(r, totalAnimTime);
     updateFollowCamera(dt, localRacer ? localRacer.smoothSteer : 0);
     updateHud();
@@ -1753,6 +1922,15 @@ function animate(now: number): void {
       if (finishHoldTimer <= 0) showResultScreen();
     }
   } else if (raceState === "finished" && currentTrack) {
+    if (gp.connected) {
+      if (gp.startPressed || gp.confirm) {
+        if (btnPlayAgain.style.display !== "none") {
+          btnPlayAgain.click();
+        }
+      } else if (gp.cancel) {
+        btnBackMenu.click();
+      }
+    }
     const physicsCtx = {
       track: currentTrack,
       effects,

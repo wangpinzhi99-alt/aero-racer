@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>天際競速 V1 — 3D 科幻戰機賽道</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Cpolygon points='32,8 52,50 32,40 12,50' fill='%2338bdf8'/%3E%3Cpolygon points='32,16 40,42 32,37 24,42' fill='%23f8fafc'/%3E%3C/svg%3E" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #dceaf7;
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #game-canvas-wrap {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* ===== 高對比 HUD（深海軍藍底＋高亮度白/青/琥珀文字，對應明亮白銀場景） ===== */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+      z-index: 10;
+    }
+
+    .hud-panel {
+      background: rgba(10, 19, 36, 0.88);
+      border: 2px solid rgba(56, 189, 248, 0.65);
+      border-radius: 14px;
+      box-shadow: 0 8px 28px rgba(8, 15, 30, 0.35);
+      color: #ffffff;
+      backdrop-filter: blur(8px);
+    }
+
+    #hud-top-left {
+      position: absolute;
+      top: 20px;
+      left: 24px;
+      padding: 14px 24px;
+      display: flex;
+      gap: 28px;
+      align-items: center;
+    }
+
+    #hud-top-right {
+      position: absolute;
+      top: 20px;
+      right: 24px;
+      padding: 14px 24px;
+      text-align: right;
+    }
+
+    #hud-bottom-right {
+      position: absolute;
+      bottom: 24px;
+      right: 24px;
+      padding: 16px 26px;
+      min-width: 230px;
+      text-align: right;
+    }
+
+    .hud-label {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #7dd3fc;
+      margin-bottom: 4px;
+    }
+
+    .hud-value {
+      font-size: 38px;
+      font-weight: 900;
+      line-height: 1.05;
+      font-variant-numeric: tabular-nums;
+      color: #ffffff;
+    }
+
+    .hud-value.accent-amber {
+      color: #fde047;
+    }
+
+    .hud-unit {
+      font-size: 18px;
+      font-weight: 700;
+      color: #bae6fd;
+      margin-left: 6px;
+    }
+
+    #speed-bar-track {
+      margin-top: 10px;
+      width: 100%;
+      height: 10px;
+      background: rgba(255, 255, 255, 0.18);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    #speed-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, #38bdf8 0%, #22d3ee 60%, #fde047 100%);
+      border-radius: 999px;
+      transition: width 0.05s linear;
+    }
+
+    #hud-banners {
+      position: absolute;
+      top: 112px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-warning {
+      display: none;
+      padding: 12px 28px;
+      border-radius: 999px;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.06em;
+      color: #ffffff;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+    }
+
+    #warn-offtrack {
+      background: rgba(217, 119, 6, 0.95);
+      border: 2px solid #fef08a;
+    }
+
+    #warn-wrongway {
+      background: rgba(220, 38, 38, 0.95);
+      border: 2px solid #fecaca;
+    }
+
+    #banner-info {
+      background: rgba(14, 116, 144, 0.95);
+      border: 2px solid #a5f3fc;
+    }
+
+    #hud-checkpoint-hint {
+      position: absolute;
+      bottom: 24px;
+      left: 24px;
+      padding: 12px 20px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #e0f2fe;
+    }
+
+    /* ===== 倒數 3 秒 ===== */
+    #countdown-overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    #countdown-text {
+      font-size: clamp(96px, 16vw, 176px);
+      font-weight: 900;
+      color: #ffffff;
+      text-shadow:
+        0 0 28px rgba(14, 165, 233, 0.9),
+        0 8px 0 #0a1324,
+        0 14px 36px rgba(10, 19, 36, 0.65);
+      -webkit-text-stroke: 4px #0a1324;
+      letter-spacing: 0.04em;
+    }
+
+    /* ===== 全螢幕覆蓋層（開始畫面 / 結果畫面） ===== */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(10, 19, 36, 0.56);
+      backdrop-filter: blur(5px);
+      z-index: 30;
+    }
+
+    .card {
+      width: min(760px, 95vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      background: rgba(11, 20, 38, 0.95);
+      border: 2px solid #38bdf8;
+      border-radius: 20px;
+      padding: 34px 38px;
+      color: #ffffff;
+      box-shadow: 0 24px 64px rgba(5, 10, 22, 0.55);
+    }
+
+    .game-badge {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.18);
+      border: 1px solid #38bdf8;
+      color: #7dd3fc;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: clamp(36px, 5vw, 52px);
+      font-weight: 900;
+      letter-spacing: 0.05em;
+      color: #ffffff;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      font-size: 20px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 24px;
+    }
+
+    .controls-box {
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 14px;
+      padding: 20px 24px;
+      margin-bottom: 24px;
+    }
+
+    .controls-title {
+      font-size: 22px;
+      font-weight: 800;
+      color: #fde047;
+      margin-bottom: 14px;
+    }
+
+    .controls-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px 20px;
+      font-size: 19px;
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .key-pill {
+      display: inline-block;
+      min-width: 34px;
+      padding: 4px 10px;
+      margin-right: 6px;
+      border-radius: 8px;
+      background: #ffffff;
+      color: #0b1426;
+      font-weight: 900;
+      font-size: 17px;
+      text-align: center;
+      box-shadow: 0 3px 0 #94a3b8;
+    }
+
+    .rules-list {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(148, 163, 184, 0.25);
+      font-size: 18px;
+      line-height: 1.6;
+      color: #e2e8f0;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+    }
+
+    .btn {
+      flex: 1 1 220px;
+      padding: 18px 24px;
+      border: none;
+      border-radius: 14px;
+      font-size: 24px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      cursor: pointer;
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    .btn:hover:not(:disabled) {
+      transform: translateY(-2px);
+      filter: brightness(1.08);
+    }
+
+    .btn:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #0284c7);
+      color: #ffffff;
+      box-shadow: 0 6px 0 #075985;
+    }
+
+    .btn-secondary {
+      background: linear-gradient(135deg, #f97316, #ea580c);
+      color: #ffffff;
+      box-shadow: 0 6px 0 #9a3412;
+    }
+
+    .btn-ghost {
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      border: 2px solid rgba(255, 255, 255, 0.35);
+      box-shadow: none;
+    }
+
+    .btn-small {
+      flex: 0 0 auto;
+      padding: 12px 20px;
+      font-size: 19px;
+    }
+
+    /* ===== 多人連線大廳 ===== */
+    #mp-panel {
+      display: none;
+      margin-top: 18px;
+      background: rgba(15, 28, 52, 0.95);
+      border: 2px solid #f97316;
+      border-radius: 14px;
+      padding: 20px 22px;
+    }
+
+    .mp-title {
+      font-size: 24px;
+      font-weight: 900;
+      color: #fdba74;
+      margin-bottom: 12px;
+    }
+
+    .mp-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .mp-input {
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 2px solid #64748b;
+      background: #ffffff;
+      color: #0b1426;
+      font-size: 20px;
+      font-weight: 800;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .mp-input:focus {
+      border-color: #38bdf8;
+    }
+
+    #mp-name-input {
+      width: 200px;
+    }
+
+    #mp-code-input {
+      width: 170px;
+      text-transform: uppercase;
+      letter-spacing: 0.18em;
+      text-align: center;
+    }
+
+    #mp-room-code-box {
+      display: none;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 18px;
+      background: rgba(56, 189, 248, 0.15);
+      border: 2px dashed #38bdf8;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+
+    #mp-room-code-value {
+      font-size: 34px;
+      font-weight: 900;
+      letter-spacing: 0.2em;
+      color: #fde047;
+    }
+
+    #mp-status {
+      font-size: 18px;
+      font-weight: 700;
+      color: #bae6fd;
+      margin-bottom: 12px;
+      min-height: 26px;
+    }
+
+    #mp-player-list {
+      list-style: none;
+      display: grid;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    #mp-player-list li {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 19px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .color-dot {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    /* ===== 結果畫面 ===== */
+    #result-screen {
+      display: none;
+    }
+
+    #result-headline {
+      font-size: clamp(38px, 6vw, 56px);
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .headline-win {
+      color: #fde047;
+    }
+
+    .headline-lose {
+      color: #fb923c;
+    }
+
+    #result-subtext {
+      font-size: 22px;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 22px;
+    }
+
+    .result-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 22px;
+      font-size: 20px;
+    }
+
+    .result-table th,
+    .result-table td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+    }
+
+    .result-table th {
+      color: #7dd3fc;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .result-table tr.is-me {
+      background: rgba(56, 189, 248, 0.16);
+    }
+
+    #lap-splits-box {
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 22px;
+      font-size: 19px;
+      font-weight: 700;
+      color: #e2e8f0;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+    }
+
+    #error-banner {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: #0b1426;
+      color: #ffffff;
+      padding: 32px;
+      z-index: 99;
+      text-align: center;
+      font-size: 24px;
+      font-weight: 800;
+      line-height: 1.7;
+    }
+
+    @media (max-width: 640px) {
+      .card {
+        padding: 22px 20px;
+      }
+      #hud-top-left, #hud-top-right, #hud-bottom-right {
+        padding: 10px 14px;
+      }
+      .hud-value {
+        font-size: 28px;
+      }
+      .hud-label {
+        font-size: 13px;
+      }
+      #hud-checkpoint-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-canvas-wrap"></div>
+
+  <!-- 比賽中 HUD -->
+  <div id="hud">
+    <div id="hud-top-left" class="hud-panel">
+      <div>
+        <div class="hud-label">圈數</div>
+        <div id="hud-lap" class="hud-value">1 / 3</div>
+      </div>
+      <div>
+        <div class="hud-label">排名</div>
+        <div id="hud-rank" class="hud-value accent-amber">1 / 2</div>
+      </div>
+    </div>
+
+    <div id="hud-top-right" class="hud-panel">
+      <div class="hud-label">時間</div>
+      <div id="hud-time" class="hud-value">00:00.00</div>
+    </div>
+
+    <div id="hud-banners">
+      <div id="warn-offtrack" class="hud-warning">偏離賽道 — 減速中</div>
+      <div id="warn-wrongway" class="hud-warning">方向相反 — 請調頭</div>
+      <div id="banner-info" class="hud-warning"></div>
+    </div>
+
+    <div id="hud-checkpoint-hint" class="hud-panel">
+      檢查點進度：<span id="hud-cp-text">0 / 8</span>
+    </div>
+
+    <div id="hud-bottom-right" class="hud-panel">
+      <div class="hud-label">戰機速度</div>
+      <div class="hud-value"><span id="hud-speed">0</span><span class="hud-unit">km/h</span></div>
+      <div id="speed-bar-track"><div id="speed-bar-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- 倒數 3 秒 -->
+  <div id="countdown-overlay">
+    <div id="countdown-text">3</div>
+  </div>
+
+  <!-- 開始畫面 -->
+  <div id="start-screen" class="screen-overlay">
+    <div class="card">
+      <div class="game-badge">AERO CIRCUIT V1 · 現代科技測試場</div>
+      <h1>天際競速</h1>
+      <p class="subtitle">駕駛科幻懸浮戰機，在白銀高架光軌賽道上高速競速！</p>
+
+      <div class="controls-box">
+        <div class="controls-title">操作說明</div>
+        <div class="controls-grid">
+          <div><span class="key-pill">↑</span><span class="key-pill">W</span>加速前進</div>
+          <div><span class="key-pill">↓</span><span class="key-pill">S</span>煞車 ／ 倒車</div>
+          <div><span class="key-pill">←</span><span class="key-pill">A</span>向左轉彎</div>
+          <div><span class="key-pill">→</span><span class="key-pill">D</span>向右轉彎</div>
+        </div>
+        <div class="rules-list">
+          • <strong>勝負規則</strong>：最快跑完 <span id="rule-laps-text">3</span> 圈的戰機獲勝。<br />
+          • <strong>圈數判定</strong>：必須依序通過賽道檢查點，倒車或抄近路都不算圈數。<br />
+          • <strong>賽道提醒</strong>：開出深色主賽道會自動減速，轉回賽道即可恢復全速；靜止時無法原地轉向。
+        </div>
+      </div>
+
+      <div id="main-mode-buttons" class="btn-row">
+        <button id="btn-start-ai" class="btn btn-primary" type="button">單人對戰電腦</button>
+        <button id="btn-open-mp" class="btn btn-secondary" type="button">多人連線對戰</button>
+      </div>
+
+      <!-- 多人連線大廳 -->
+      <div id="mp-panel">
+        <div class="mp-title">多人連線對戰大廳（2 ～ 4 人）</div>
+        <div class="mp-row">
+          <label for="mp-name-input" style="font-size: 19px; font-weight: 800;">你的暱稱：</label>
+          <input id="mp-name-input" class="mp-input" type="text" maxlength="10" value="戰機駕駛" />
+        </div>
+
+        <div id="mp-choice-row" class="mp-row">
+          <button id="btn-mp-host" class="btn btn-primary btn-small" type="button">建立房間</button>
+          <input id="mp-code-input" class="mp-input" type="text" maxlength="6" placeholder="輸入房號" />
+          <button id="btn-mp-join" class="btn btn-secondary btn-small" type="button">加入房間</button>
+          <button id="btn-mp-close" class="btn btn-ghost btn-small" type="button">返回</button>
+        </div>
+
+        <div id="mp-room-code-box" style="flex-wrap: wrap;">
+          <span style="font-size: 19px; font-weight: 800;">房間代碼：</span>
+          <span id="mp-room-code-value">----</span>
+          <button id="btn-mp-copy" class="btn btn-ghost btn-small" type="button">複製代碼</button>
+          <button id="btn-mp-copy-link" class="btn btn-primary btn-small" type="button">複製邀請連結</button>
+        </div>
+
+        <div id="mp-status">請選擇「建立房間」取得房號，或輸入朋友的房間代碼加入。</div>
+        <ul id="mp-player-list"></ul>
+
+        <div id="mp-lobby-actions" class="btn-row" style="display: none;">
+          <button id="btn-mp-start" class="btn btn-primary btn-small" type="button" disabled>開始連線比賽（需至少 2 人）</button>
+          <button id="btn-mp-leave" class="btn btn-ghost btn-small" type="button">離開房間</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 結果畫面 -->
+  <div id="result-screen" class="screen-overlay">
+    <div class="card">
+      <div class="game-badge">比賽結束 · RACE RESULT</div>
+      <div id="result-headline" class="headline-win">恭喜獲勝！</div>
+      <div id="result-subtext">你率先跑完 3 圈！</div>
+
+      <table class="result-table">
+        <thead>
+          <tr>
+            <th>名次</th>
+            <th>駕駛員</th>
+            <th>狀態 ／ 總時間</th>
+          </tr>
+        </thead>
+        <tbody id="result-tbody"></tbody>
+      </table>
+
+      <div id="lap-splits-box"></div>
+
+      <div class="btn-row">
+        <button id="btn-play-again" class="btn btn-primary" type="button">再玩一次</button>
+        <button id="btn-back-menu" class="btn btn-ghost" type="button">回到開始畫面</button>
+      </div>
+      <div id="result-mp-wait" style="display: none; margin-top: 14px; font-size: 19px; font-weight: 700; color: #7dd3fc;">
+        等待房主按下「再玩一次」，或按「回到開始畫面」離開房間。
+      </div>
+    </div>
+  </div>
+
+  <div id="error-banner"></div>
+
+  <!-- 從 CDN 載入 Three.js 與多人連線用 PeerJS -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+
+  <script>
+    // =========================================================================
+    // 【遊戲設定區】想調整手感、難度或圈數，直接修改下方數字即可！
+    // =========================================================================
+    const GAME_CONFIG = {
+      // 1. 最高車速：戰機在主賽道上全速前進的最高速度（單位：遊戲距離／秒）
+      //    建議範圍：65 ～ 130（預設 92 約對應畫面顯示 295 km/h）
+      maxSpeed: 92,
+
+      // 2. 加速度：按住前進鍵時，速度慢慢爬升的快慢（單位：遊戲距離／秒²）
+      //    建議範圍：20 ～ 60（數字越小起步越平緩，越大加速越快）
+      acceleration: 32,
+
+      // 3. 轉彎速度：按左右鍵時的轉向速度（單位：弧度／秒）
+      //    建議範圍：1.3 ～ 2.5（數字越小轉彎越穩，越大過急彎越靈活）
+      turnSpeed: 1.9,
+
+      // 4. 出界減速：開出主賽道（偏到兩側白色安全平台）時，最高車速會剩原本的幾倍
+      //    建議範圍：0.30 ～ 0.65（0.45 代表剩 45% 最高速，越小減速懲罰越明顯）
+      offTrackSpeedRatio: 0.45,
+
+      // 5. 圈數：最快跑完幾圈獲勝
+      //    建議範圍：1 ～ 5（預設 3 圈）
+      totalLaps: 3,
+
+      // --- 以下為進階微調參數（平常可維持預設） ---
+      // 煞車力道：按住煞車鍵減速的快慢（建議範圍：45 ～ 95）
+      brakeForce: 68,
+
+      // 放開按鍵的自然減速：沒按加速時慢慢滑行停下的阻力（建議範圍：0.4 ～ 1.6）
+      coastDrag: 0.85,
+
+      // 電腦對手速度比例：相對於最高車速的倍率（建議範圍：0.75 ～ 0.98，調低更容易贏）
+      aiSpeedRatio: 0.90
+    };
+
+    // =========================================================================
+    // 檢查 Three.js 是否順利從 CDN 載入
+    // =========================================================================
+    if (typeof THREE === "undefined") {
+      const errEl = document.getElementById("error-banner");
+      errEl.style.display = "flex";
+      errEl.innerHTML = "無法從 CDN 載入 Three.js。<br>請確認網路連線正常，再重新整理網頁。";
+      throw new Error("Three.js CDN failed to load.");
+    }
+
+    // =========================================================================
+    // 常數與配色定義（明亮白天＋白銀色高科技測試場）
+    // =========================================================================
+    const TRACK_HALF_WIDTH = 14;         // 主賽道寬 28 單位，可輕鬆並排 5 台以上戰機（機翼寬 3.4）
+    const SAFETY_APRON_HALF_WIDTH = 27;  // 外側白銀安全平台半寬（偏出主賽道可自由開回，不會掉落或卡住）
+    const TRACK_SAMPLES_COUNT = 420;     // 賽道取樣解析度
+    const NUM_CHECKPOINTS = 8;           // 8 個依序檢查點（0 = 起終點線，1~7 沿賽道均分）
+    const START_GRID_U = 0.980;          // 起跑格位置在起終點線後方一點點
+    const DISPLAY_KMH_FACTOR = 3.2;      // 內部速度換算為畫面 km/h 顯示倍率
+
+    const RACER_THEMES = [
+      { name: "藍翼", body: 0xf8fafc, accent: 0x0284c7, glow: 0x38bdf8, css: "#38bdf8" },
+      { name: "橘焰", body: 0xe2e8f0, accent: 0xea580c, glow: 0xfb923c, css: "#fb923c" },
+      { name: "翠影", body: 0xf1f5f9, accent: 0x059669, glow: 0x34d399, css: "#34d399" },
+      { name: "紫電", body: 0xf1f5f9, accent: 0x9333ea, glow: 0xc084fc, css: "#c084fc" }
+    ];
+
+    // =========================================================================
+    // DOM 參考
+    // =========================================================================
+    const canvasWrap = document.getElementById("game-canvas-wrap");
+    const hudEl = document.getElementById("hud");
+    const hudLapEl = document.getElementById("hud-lap");
+    const hudRankEl = document.getElementById("hud-rank");
+    const hudTimeEl = document.getElementById("hud-time");
+    const hudSpeedEl = document.getElementById("hud-speed");
+    const hudCpTextEl = document.getElementById("hud-cp-text");
+    const speedBarFillEl = document.getElementById("speed-bar-fill");
+    const warnOfftrackEl = document.getElementById("warn-offtrack");
+    const warnWrongwayEl = document.getElementById("warn-wrongway");
+    const bannerInfoEl = document.getElementById("banner-info");
+
+    const countdownOverlayEl = document.getElementById("countdown-overlay");
+    const countdownTextEl = document.getElementById("countdown-text");
+
+    const startScreenEl = document.getElementById("start-screen");
+    const ruleLapsTextEl = document.getElementById("rule-laps-text");
+    const mainModeButtonsEl = document.getElementById("main-mode-buttons");
+    const btnStartAi = document.getElementById("btn-start-ai");
+    const btnOpenMp = document.getElementById("btn-open-mp");
+
+    const mpPanelEl = document.getElementById("mp-panel");
+    const mpNameInput = document.getElementById("mp-name-input");
+    const mpChoiceRowEl = document.getElementById("mp-choice-row");
+    const mpCodeInput = document.getElementById("mp-code-input");
+    const btnMpHost = document.getElementById("btn-mp-host");
+    const btnMpJoin = document.getElementById("btn-mp-join");
+    const btnMpClose = document.getElementById("btn-mp-close");
+    const mpRoomCodeBoxEl = document.getElementById("mp-room-code-box");
+    const mpRoomCodeValueEl = document.getElementById("mp-room-code-value");
+    const btnMpCopy = document.getElementById("btn-mp-copy");
+    const btnMpCopyLink = document.getElementById("btn-mp-copy-link");
+    const mpStatusEl = document.getElementById("mp-status");
+    const mpPlayerListEl = document.getElementById("mp-player-list");
+    const mpLobbyActionsEl = document.getElementById("mp-lobby-actions");
+    const btnMpStart = document.getElementById("btn-mp-start");
+    const btnMpLeave = document.getElementById("btn-mp-leave");
+
+    const resultScreenEl = document.getElementById("result-screen");
+    const resultHeadlineEl = document.getElementById("result-headline");
+    const resultSubtextEl = document.getElementById("result-subtext");
+    const resultTbodyEl = document.getElementById("result-tbody");
+    const lapSplitsBoxEl = document.getElementById("lap-splits-box");
+    const btnPlayAgain = document.getElementById("btn-play-again");
+    const btnBackMenu = document.getElementById("btn-back-menu");
+    const resultMpWaitEl = document.getElementById("result-mp-wait");
+
+    ruleLapsTextEl.textContent = String(GAME_CONFIG.totalLaps);
+
+    // =========================================================================
+    // 工具函式
+    // =========================================================================
+    function formatTime(sec) {
+      if (sec == null || !isFinite(sec)) return "--:--.--";
+      const clamped = Math.max(0, sec);
+      const mins = Math.floor(clamped / 60);
+      const secs = Math.floor(clamped % 60);
+      const cs = Math.floor((clamped - Math.floor(clamped)) * 100);
+      return (
+        String(mins).padStart(2, "0") + ":" +
+        String(secs).padStart(2, "0") + "." +
+        String(cs).padStart(2, "0")
+      );
+    }
+
+    function normalizeAngle(a) {
+      while (a > Math.PI) a -= Math.PI * 2;
+      while (a < -Math.PI) a += Math.PI * 2;
+      return a;
+    }
+
+    function lerpAngle(current, target, t) {
+      const diff = normalizeAngle(target - current);
+      return current + diff * t;
+    }
+
+    function clamp(val, min, max) {
+      return Math.max(min, Math.min(max, val));
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    // =========================================================================
+    // 鍵盤輸入管理（含阻止方向鍵與空白鍵捲動網頁）
+    // =========================================================================
+    const keys = {
+      up: false,
+      down: false,
+      left: false,
+      right: false
+    };
+
+    function clearKeys() {
+      keys.up = false;
+      keys.down = false;
+      keys.left = false;
+      keys.right = false;
+    }
+
+    function isTypingInInput(e) {
+      const tag = e.target && e.target.tagName ? e.target.tagName.toUpperCase() : "";
+      return tag === "INPUT" || tag === "TEXTAREA";
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+        if (!isTypingInInput(e)) {
+          e.preventDefault();
+        }
+      }
+      if (isTypingInInput(e)) return;
+
+      if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = true;
+      if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = true;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
+      if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
+    }, { passive: false });
+
+    window.addEventListener("keyup", (e) => {
+      if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = false;
+      if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = false;
+      if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
+      if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
+    });
+
+    window.addEventListener("blur", clearKeys);
+
+    // =========================================================================
+    // Three.js 場景、鏡頭、渲染器初始化
+    // =========================================================================
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xdceaf7);
+    scene.fog = new THREE.Fog(0xdceaf7, 260, 960);
+
+    const camera = new THREE.PerspectiveCamera(
+      62,
+      window.innerWidth / window.innerHeight,
+      0.5,
+      1400
+    );
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    canvasWrap.appendChild(renderer.domElement);
+
+    // 明亮白天科技測試場光源
+    const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9ab3cc, 0.95);
+    hemiLight.position.set(0, 200, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffcf5, 1.0);
+    sunLight.position.set(200, 280, 140);
+    scene.add(sunLight);
+
+    const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.38);
+    rimLight.position.set(-180, 110, -210);
+    scene.add(rimLight);
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // =========================================================================
+    // 程式產生貼圖（無外部圖片，純 Canvas 產生高清晰科技紋理）
+    // =========================================================================
+    function createRoadTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      // 深石板金屬科技路面（與兩側白銀安全平台形成強烈對比）
+      ctx.fillStyle = "#2b3748";
+      ctx.fillRect(0, 0, 512, 512);
+
+      // 細微橫向科技面板接縫
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.14)";
+      ctx.lineWidth = 3;
+      for (let y = 0; y < 512; y += 64) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(512, y);
+        ctx.stroke();
+      }
+
+      // 兩側高亮科技青邊線
+      ctx.fillStyle = "#38bdf8";
+      ctx.fillRect(8, 0, 16, 512);
+      ctx.fillRect(488, 0, 16, 512);
+
+      // 內側白色細輔助線
+      ctx.fillStyle = "rgba(255, 255, 255, 0.45)";
+      ctx.fillRect(34, 0, 5, 512);
+      ctx.fillRect(473, 0, 5, 512);
+
+      // 中央方向虛線＋科技箭頭
+      ctx.fillStyle = "rgba(186, 230, 253, 0.35)";
+      ctx.fillRect(252, 24, 8, 150);
+      ctx.fillRect(252, 280, 8, 150);
+
+      // 中央前進方向雙箭頭（提示賽道前進方向）
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.42)";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(212, 245);
+      ctx.lineTo(256, 200);
+      ctx.lineTo(300, 245);
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 56);
+      tex.anisotropy = 4;
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createApronTexture() {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext("2d");
+
+      // 明亮白銀科技測試平台
+      ctx.fillStyle = "#e7eef6";
+      ctx.fillRect(0, 0, 256, 256);
+
+      ctx.strokeStyle = "#cbd5e1";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(2, 2, 252, 252);
+
+      // 外側警示斜紋提示（代表出界減速區）
+      ctx.fillStyle = "rgba(245, 158, 11, 0.20)";
+      for (let i = -256; i < 512; i += 48) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i + 20, 0);
+        ctx.lineTo(i - 236, 256);
+        ctx.lineTo(i - 256, 256);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 60);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createCheckeredTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 128;
+      const ctx = c.getContext("2d");
+      const cols = 16;
+      const rows = 4;
+      const cw = c.width / cols;
+      const ch = c.height / rows;
+      for (let r = 0; r < rows; r++) {
+        for (let col = 0; col < cols; col++) {
+          ctx.fillStyle = (r + col) % 2 === 0 ? "#ffffff" : "#0b1426";
+          ctx.fillRect(col * cw, r * ch, cw, ch);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createBannerTexture(labelText) {
+      const c = document.createElement("canvas");
+      c.width = 1024;
+      c.height = 192;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = "#0b1426";
+      ctx.fillRect(0, 0, 1024, 192);
+
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, 1008, 176);
+
+      // 左右方格旗裝飾
+      for (let r = 0; r < 4; r++) {
+        for (let col = 0; col < 3; col++) {
+          ctx.fillStyle = (r + col) % 2 === 0 ? "#ffffff" : "#38bdf8";
+          ctx.fillRect(28 + col * 24, 34 + r * 31, 24, 31);
+          ctx.fillRect(924 + col * 24, 34 + r * 31, 24, 31);
+        }
+      }
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 72px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(labelText, 512, 98);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createGroundGridTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = "#d5e3f0";
+      ctx.fillRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.45)";
+      ctx.lineWidth = 3;
+      ctx.strokeRect(0, 0, 512, 512);
+
+      ctx.strokeStyle = "rgba(148, 163, 184, 0.22)";
+      ctx.lineWidth = 1;
+      for (let i = 128; i < 512; i += 128) {
+        ctx.beginPath();
+        ctx.moveTo(i, 0);
+        ctx.lineTo(i, 512);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(0, i);
+        ctx.lineTo(512, i);
+        ctx.stroke();
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(42, 42);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createNameTagSprite(text, accentCss) {
+      const c = document.createElement("canvas");
+      c.width = 384;
+      c.height = 96;
+      const ctx = c.getContext("2d");
+
+      ctx.fillStyle = "rgba(11, 20, 38, 0.88)";
+      ctx.beginPath();
+      if (typeof ctx.roundRect === "function") {
+        ctx.roundRect(12, 14, 360, 68, 20);
+      } else {
+        ctx.rect(12, 14, 360, 68);
+      }
+      ctx.fill();
+
+      ctx.strokeStyle = accentCss;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "900 38px 'Noto Sans TC', 'Microsoft JhengHei', sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, 192, 49);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.encoding = THREE.sRGBEncoding;
+      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+      const sprite = new THREE.Sprite(mat);
+      sprite.scale.set(9.5, 2.4, 1);
+      sprite.position.set(0, 4.3, 0);
+      return sprite;
+    }
+
+    // =========================================================================
+    // 建立封閉高架賽道幾何（含大彎、S 彎與急彎，經曲率驗證無重疊不自交）
+    // =========================================================================
+    const trackControlPoints = [
+      new THREE.Vector3(0, 0, 30),     // 起終點線直道
+      new THREE.Vector3(0, 0, -120),   // 長直道尾端
+      new THREE.Vector3(65, 0, -245),  // 大彎入彎
+      new THREE.Vector3(210, 0, -270), // 高速大彎頂點
+      new THREE.Vector3(335, 0, -180), // 大彎出彎
+      new THREE.Vector3(345, 0, -35),  // 後直道
+      new THREE.Vector3(265, 0, 65),   // 中速折返彎
+      new THREE.Vector3(310, 0, 195),  // 急彎入口（需減速）
+      new THREE.Vector3(230, 0, 290),  // 急彎頂點
+      new THREE.Vector3(115, 0, 255),  // 急彎出彎
+      new THREE.Vector3(25, 0, 190),   // 回到主直道前彎
+      new THREE.Vector3(0, 0, 120)     // 接回起跑直線
+    ];
+
+    const trackCurve = new THREE.CatmullRomCurve3(trackControlPoints, true, "catmullrom", 0.5);
+    const trackLength = trackCurve.getLength();
+    const trackSamples = [];
+    const upVec = new THREE.Vector3(0, 1, 0);
+
+    for (let i = 0; i < TRACK_SAMPLES_COUNT; i++) {
+      const u = i / TRACK_SAMPLES_COUNT;
+      const pos = trackCurve.getPointAt(u);
+      const tangent = trackCurve.getTangentAt(u).setY(0).normalize();
+      const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
+      trackSamples.push({ u, dist: u * trackLength, pos, tangent, right });
+    }
+
+    // 計算每個取樣點的彎道銳度（供急彎警示燈條與 AI 減速預判）
+    for (let i = 0; i < TRACK_SAMPLES_COUNT; i++) {
+      const prev = trackSamples[(i - 2 + TRACK_SAMPLES_COUNT) % TRACK_SAMPLES_COUNT];
+      const next = trackSamples[(i + 2) % TRACK_SAMPLES_COUNT];
+      const dot = clamp(prev.tangent.dot(next.tangent), -1, 1);
+      trackSamples[i].turnAngle = Math.acos(dot);
+    }
+
+    // 8 個有序檢查點（0 = 起終點線，1..7 均分整條賽道）
+    const checkpoints = [];
+    for (let i = 0; i < NUM_CHECKPOINTS; i++) {
+      const u = i / NUM_CHECKPOINTS;
+      const pos = trackCurve.getPointAt(u);
+      const tangent = trackCurve.getTangentAt(u).setY(0).normalize();
+      const right = new THREE.Vector3().crossVectors(tangent, upVec).normalize();
+      checkpoints.push({ index: i, u, pos, tangent, right });
+    }
+
+    function buildRibbonGeometry(innerHalfW, outerHalfW, yLevel, vRepeatScale) {
+      // 建立單一帶狀平面（可同時用來產生路面、白銀安全平台、護欄底座）
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      const count = TRACK_SAMPLES_COUNT;
+
+      for (let i = 0; i <= count; i++) {
+        const s = trackSamples[i % count];
+        const vCoord = (i / count) * vRepeatScale;
+
+        const leftPt = new THREE.Vector3().copy(s.pos).addScaledVector(s.right, innerHalfW);
+        const rightPt = new THREE.Vector3().copy(s.pos).addScaledVector(s.right, outerHalfW);
+
+        positions.push(leftPt.x, yLevel, leftPt.z);
+        positions.push(rightPt.x, yLevel, rightPt.z);
+
+        normals.push(0, 1, 0, 0, 1, 0);
+        uvs.push(0, vCoord, 1, vCoord);
+
+        if (i < count) {
+          const base = i * 2;
+          // 頂面朝上（+Y）逆時針繞序：right × tangent = +Y
+          indices.push(base, base + 1, base + 2);
+          indices.push(base + 1, base + 3, base + 2);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    function buildSideWallGeometry(offsetX, yBottom, yTop) {
+      const positions = [];
+      const indices = [];
+      const count = TRACK_SAMPLES_COUNT;
+
+      for (let i = 0; i <= count; i++) {
+        const s = trackSamples[i % count];
+        const pt = new THREE.Vector3().copy(s.pos).addScaledVector(s.right, offsetX);
+        positions.push(pt.x, yBottom, pt.z);
+        positions.push(pt.x, yTop, pt.z);
+
+        if (i < count) {
+          const b = i * 2;
+          indices.push(b, b + 2, b + 1, b + 1, b + 2, b + 3);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildTrackWorld() {
+      // 1. 下方明亮白銀高科技測試場地面（高架下方 24 單位）
+      const groundGeo = new THREE.PlaneGeometry(2400, 2400);
+      const groundMat = new THREE.MeshStandardMaterial({
+        map: createGroundGridTexture(),
+        roughness: 0.85,
+        metalness: 0.1
+      });
+      const groundMesh = new THREE.Mesh(groundGeo, groundMat);
+      groundMesh.rotation.x = -Math.PI / 2;
+      groundMesh.position.set(150, -24, 10);
+      scene.add(groundMesh);
+
+      // 2. 主賽道深石板金屬路面（寬 28 單位，可輕鬆並排 5 台以上戰機）
+      const roadGeo = buildRibbonGeometry(-TRACK_HALF_WIDTH, TRACK_HALF_WIDTH, 0.02, 1);
+      const roadMat = new THREE.MeshStandardMaterial({
+        map: createRoadTexture(),
+        roughness: 0.55,
+        metalness: 0.25
+      });
+      const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+      scene.add(roadMesh);
+
+      // 3. 兩側明亮白銀色高架安全平台（出界減速區，但平順開得回來）
+      const apronMat = new THREE.MeshStandardMaterial({
+        map: createApronTexture(),
+        roughness: 0.45,
+        metalness: 0.3
+      });
+      const leftApron = new THREE.Mesh(
+        buildRibbonGeometry(-SAFETY_APRON_HALF_WIDTH - 1.5, -TRACK_HALF_WIDTH, -0.06, 1),
+        apronMat
+      );
+      const rightApron = new THREE.Mesh(
+        buildRibbonGeometry(TRACK_HALF_WIDTH, SAFETY_APRON_HALF_WIDTH + 1.5, -0.06, 1),
+        apronMat
+      );
+      scene.add(leftApron, rightApron);
+
+      // 4. 高架橋側邊金屬厚牆＋外圍發光安全邊欄
+      const deckSideMat = new THREE.MeshStandardMaterial({
+        color: 0x94a3b8,
+        roughness: 0.4,
+        metalness: 0.5,
+        side: THREE.DoubleSide
+      });
+      scene.add(
+        new THREE.Mesh(buildSideWallGeometry(-SAFETY_APRON_HALF_WIDTH - 1.5, -3.2, -0.04), deckSideMat),
+        new THREE.Mesh(buildSideWallGeometry(SAFETY_APRON_HALF_WIDTH + 1.5, -3.2, -0.04), deckSideMat)
+      );
+
+      const guardRailMat = new THREE.MeshStandardMaterial({
+        color: 0xe2e8f0,
+        emissive: 0x0284c7,
+        emissiveIntensity: 0.28,
+        roughness: 0.3,
+        metalness: 0.4,
+        side: THREE.DoubleSide
+      });
+      scene.add(
+        new THREE.Mesh(buildSideWallGeometry(-SAFETY_APRON_HALF_WIDTH - 1.4, -0.05, 1.4), guardRailMat),
+        new THREE.Mesh(buildSideWallGeometry(SAFETY_APRON_HALF_WIDTH + 1.4, -0.05, 1.4), guardRailMat)
+      );
+
+      // 5. 高架支撐橋墩（俐落白銀柱體，支撐在下方測試場上）
+      const pillarGeo = new THREE.BoxGeometry(5.5, 22, 5.5);
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.45, metalness: 0.35 });
+      const beamGeo = new THREE.BoxGeometry(SAFETY_APRON_HALF_WIDTH * 1.9, 2.2, 4.2);
+      const beamMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.4, metalness: 0.45 });
+
+      for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 20) {
+        const s = trackSamples[i];
+        const yaw = Math.atan2(-s.tangent.x, -s.tangent.z);
+
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(s.pos.x, -3.6, s.pos.z);
+        beam.rotation.y = yaw;
+        scene.add(beam);
+
+        for (const side of [-1, 1]) {
+          const p = new THREE.Mesh(pillarGeo, pillarMat);
+          p.position.copy(s.pos).addScaledVector(s.right, side * 16);
+          p.position.y = -14;
+          p.rotation.y = yaw;
+          scene.add(p);
+        }
+      }
+
+      // 6. 起終點方格線＋科幻起終點龍門架
+      const cp0 = checkpoints[0];
+      const startYaw = Math.atan2(-cp0.tangent.x, -cp0.tangent.z);
+
+      const finishStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(TRACK_HALF_WIDTH * 2, 6.5),
+        new THREE.MeshBasicMaterial({ map: createCheckeredTexture() })
+      );
+      finishStrip.rotation.order = "YXZ";
+      finishStrip.rotation.y = startYaw;
+      finishStrip.rotation.x = -Math.PI / 2;
+      finishStrip.position.set(cp0.pos.x, 0.08, cp0.pos.z);
+      scene.add(finishStrip);
+
+      // 起跑格線（4 條寬敞並排起跑線）
+      const gridMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const gridSample = trackCurve.getPointAt(START_GRID_U);
+      const gridTan = trackCurve.getTangentAt(START_GRID_U).setY(0).normalize();
+      const gridRight = new THREE.Vector3().crossVectors(gridTan, upVec).normalize();
+      const gridYaw = Math.atan2(-gridTan.x, -gridTan.z);
+      for (const offset of [-9.3, -3.1, 3.1, 9.3]) {
+        const boxLine = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 0.75), gridMat);
+        boxLine.rotation.order = "YXZ";
+        boxLine.rotation.y = gridYaw;
+        boxLine.rotation.x = -Math.PI / 2;
+        boxLine.position.copy(gridSample)
+          .addScaledVector(gridRight, offset)
+          .addScaledVector(gridTan, 3.2);
+        boxLine.position.y = 0.08;
+        scene.add(boxLine);
+      }
+
+      // 起終點高聳白銀龍門架
+      const gantry = new THREE.Group();
+      gantry.position.copy(cp0.pos);
+      gantry.rotation.y = startYaw;
+
+      const towerMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3, metalness: 0.45 });
+      const glowCyanMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+
+      for (const side of [-1, 1]) {
+        const tower = new THREE.Mesh(new THREE.BoxGeometry(2.8, 17, 3.6), towerMat);
+        tower.position.set(side * (TRACK_HALF_WIDTH + 2.2), 8.5, 0);
+        gantry.add(tower);
+
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.6, 15.5, 3.9), glowCyanMat);
+        strip.position.set(side * (TRACK_HALF_WIDTH + 0.7), 8.2, 0);
+        gantry.add(strip);
+      }
+
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(TRACK_HALF_WIDTH * 2 + 8, 3.2, 3.4), towerMat);
+      topBar.position.set(0, 16.5, 0);
+      gantry.add(topBar);
+
+      const bannerTex = createBannerTexture("START  /  FINISH");
+      const bannerMat = new THREE.MeshBasicMaterial({ map: bannerTex });
+      const bannerFront = new THREE.Mesh(new THREE.PlaneGeometry(24, 4.2), bannerMat);
+      bannerFront.position.set(0, 16.5, 1.78);
+      gantry.add(bannerFront);
+
+      const bannerBack = new THREE.Mesh(new THREE.PlaneGeometry(24, 4.2), bannerMat);
+      bannerBack.position.set(0, 16.5, -1.78);
+      bannerBack.rotation.y = Math.PI;
+      gantry.add(bannerBack);
+
+      scene.add(gantry);
+
+      // 7. 檢查點光門柱（1..7）＋急彎橘色警示路標
+      const cpPylonMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.35, metalness: 0.4 });
+      const cpLightMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9 });
+
+      for (let i = 1; i < checkpoints.length; i++) {
+        const cp = checkpoints[i];
+        const yaw = Math.atan2(-cp.tangent.x, -cp.tangent.z);
+        const gate = new THREE.Group();
+        gate.position.copy(cp.pos);
+        gate.rotation.y = yaw;
+
+        for (const side of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(1.4, 9.5, 1.8), cpPylonMat);
+          post.position.set(side * (TRACK_HALF_WIDTH + 1.5), 4.75, 0);
+          gate.add(post);
+
+          const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 7.5, 2.0), cpLightMat);
+          lightBar.position.set(side * (TRACK_HALF_WIDTH + 0.7), 5.0, 0);
+          gate.add(lightBar);
+        }
+
+        // 地面細青色檢查點感應線
+        const floorLine = new THREE.Mesh(
+          new THREE.PlaneGeometry(TRACK_HALF_WIDTH * 2, 0.9),
+          new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.55 })
+        );
+        floorLine.rotation.x = -Math.PI / 2;
+        floorLine.position.y = 0.06;
+        gate.add(floorLine);
+
+        scene.add(gate);
+      }
+
+      // 急彎警示光標（在彎度大的區段外側放明亮橘色導引柱）
+      const warnPostGeo = new THREE.BoxGeometry(1.0, 3.6, 1.0);
+      const warnPostMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+      for (let i = 0; i < TRACK_SAMPLES_COUNT; i += 6) {
+        const s = trackSamples[i];
+        if (s.turnAngle > 0.16) {
+          for (const side of [-1, 1]) {
+            const wp = new THREE.Mesh(warnPostGeo, warnPostMat);
+            wp.position.copy(s.pos).addScaledVector(s.right, side * (TRACK_HALF_WIDTH + 2.0));
+            wp.position.y = 1.8;
+            scene.add(wp);
+          }
+        }
+      }
+
+      // 8. 周邊極簡現代科技測試場建築（低面數確保一般筆電順跑）
+      const bldgWhiteMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.35, metalness: 0.25 });
+      const bldgGlassMat = new THREE.MeshStandardMaterial({ color: 0x60a5fa, roughness: 0.2, metalness: 0.6 });
+      const bldgSilverMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.4, metalness: 0.4 });
+
+      const scenerySpecs = [
+        { x: -120, z: -40, w: 34, h: 76, d: 34 },
+        { x: -135, z: 120, w: 42, h: 58, d: 30 },
+        { x: -95, z: -230, w: 38, h: 95, d: 38 },
+        { x: 110, z: -380, w: 54, h: 110, d: 36 },
+        { x: 290, z: -365, w: 44, h: 86, d: 44 },
+        { x: 460, z: -220, w: 38, h: 105, d: 40 },
+        { x: 475, z: -40, w: 46, h: 74, d: 36 },
+        { x: 440, z: 165, w: 42, h: 92, d: 42 },
+        { x: 350, z: 385, w: 48, h: 82, d: 36 },
+        { x: 145, z: 395, w: 52, h: 68, d: 34 },
+        { x: -75, z: 310, w: 36, h: 80, d: 36 },
+        { x: 140, z: -95, w: 32, h: 64, d: 32 },  // 賽道中庭白色科技塔
+        { x: 165, z: 145, w: 26, h: 52, d: 26 }   // 內場雷達站
+      ];
+
+      scenerySpecs.forEach((sp, idx) => {
+        const group = new THREE.Group();
+        group.position.set(sp.x, -24, sp.z);
+
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(sp.w, sp.h, sp.d),
+          idx % 2 === 0 ? bldgWhiteMat : bldgSilverMat
+        );
+        body.position.y = sp.h / 2;
+        group.add(body);
+
+        // 玻璃科技腰帶
+        const glassBand = new THREE.Mesh(
+          new THREE.BoxGeometry(sp.w + 0.6, sp.h * 0.14, sp.d + 0.6),
+          bldgGlassMat
+        );
+        glassBand.position.y = sp.h * 0.72;
+        group.add(glassBand);
+
+        // 部分建築加上科技天線或雷達球頂
+        if (idx % 3 === 0) {
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(sp.w * 0.28, 12, 10), bldgWhiteMat);
+          dome.position.y = sp.h + sp.w * 0.16;
+          group.add(dome);
+        } else {
+          const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 1.4, 22, 8), bldgSilverMat);
+          spire.position.y = sp.h + 11;
+          group.add(spire);
+        }
+
+        scene.add(group);
+      });
+    }
+
+    buildTrackWorld();
+
+    // =========================================================================
+    // 科幻懸浮戰機 3D 模型（純 Three.js 基本形狀組合）
+    // =========================================================================
+    function createFighterJetMesh(theme, labelText) {
+      const root = new THREE.Group();
+      const bodyGroup = new THREE.Group();
+      root.add(bodyGroup);
+
+      const hullMat = new THREE.MeshStandardMaterial({
+        color: theme.body,
+        roughness: 0.26,
+        metalness: 0.42
+      });
+      const accentMat = new THREE.MeshStandardMaterial({
+        color: theme.accent,
+        roughness: 0.3,
+        metalness: 0.35
+      });
+      const darkMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        roughness: 0.35,
+        metalness: 0.6
+      });
+      const glassMat = new THREE.MeshStandardMaterial({
+        color: 0x0f172a,
+        roughness: 0.1,
+        metalness: 0.9
+      });
+      const glowMat = new THREE.MeshBasicMaterial({ color: theme.glow });
+
+      // 主機身中段（前向為 -Z）
+      const fuselage = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 3.6), hullMat);
+      fuselage.position.set(0, 0, 0.1);
+      bodyGroup.add(fuselage);
+
+      // 尖銳流線機鼻（圓錐旋轉朝 -Z）
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.66, 2.2, 6), hullMat);
+      nose.rotation.x = -Math.PI / 2;
+      nose.position.set(0, -0.04, -2.75);
+      bodyGroup.add(nose);
+
+      // 機鼻塗裝條
+      const noseStripe = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 2.6), accentMat);
+      noseStripe.position.set(0, 0.37, -0.8);
+      bodyGroup.add(noseStripe);
+
+      // 玻璃駕駛艙罩
+      const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), glassMat);
+      canopy.scale.set(0.85, 0.62, 1.9);
+      canopy.position.set(0, 0.42, -0.65);
+      bodyGroup.add(canopy);
+
+      // 左右後掠三角主翼
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.14, 2.2), hullMat);
+        wing.position.set(side * 1.28, -0.08, 0.55);
+        wing.rotation.y = side * -0.34;
+        bodyGroup.add(wing);
+
+        // 機翼科技彩條
+        const wingAccent = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.17, 0.42), accentMat);
+        wingAccent.position.set(side * 1.32, -0.06, 0.85);
+        wingAccent.rotation.y = side * -0.34;
+        bodyGroup.add(wingAccent);
+
+        // 翼尖小翼
+        const wingtip = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 1.05), accentMat);
+        wingtip.position.set(side * 2.15, 0.12, 0.95);
+        wingtip.rotation.z = side * -0.25;
+        bodyGroup.add(wingtip);
+
+        // 雙外傾垂直尾翼
+        const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.05, 1.25), accentMat);
+        tailFin.position.set(side * 0.62, 0.55, 1.45);
+        tailFin.rotation.z = side * -0.28;
+        bodyGroup.add(tailFin);
+
+        // 雙推進噴嘴外殼
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.7, 10), darkMat);
+        nozzle.rotation.x = Math.PI / 2;
+        nozzle.position.set(side * 0.38, -0.02, 2.05);
+        bodyGroup.add(nozzle);
+      }
+
+      // 雙尾焰光束（隨速度動態伸縮）
+      const thrusters = [];
+      for (const side of [-1, 1]) {
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.6, 8), glowMat);
+        flame.rotation.x = Math.PI / 2;
+        flame.position.set(side * 0.38, -0.02, 2.9);
+        bodyGroup.add(flame);
+        thrusters.push(flame);
+      }
+
+      // 底部懸浮陰影圓盤（永遠貼在賽道面上，立體感清晰且零效能負擔）
+      const shadowDisc = new THREE.Mesh(
+        new THREE.CircleGeometry(2.15, 18),
+        new THREE.MeshBasicMaterial({ color: 0x0b1426, transparent: true, opacity: 0.30 })
+      );
+      shadowDisc.rotation.x = -Math.PI / 2;
+      shadowDisc.position.y = 0.09;
+      root.add(shadowDisc);
+
+      // 底部微光懸浮環
+      const hoverRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.7, 1.05, 16),
+        new THREE.MeshBasicMaterial({ color: theme.glow, transparent: true, opacity: 0.45, side: THREE.DoubleSide })
+      );
+      hoverRing.rotation.x = -Math.PI / 2;
+      hoverRing.position.y = 0.11;
+      root.add(hoverRing);
+
+      // 對手上方名牌
+      let labelSprite = null;
+      if (labelText) {
+        labelSprite = createNameTagSprite(labelText, theme.css);
+        root.add(labelSprite);
+      }
+
+      return { root, bodyGroup, thrusters, labelSprite };
+    }
+
+    // =========================================================================
+    // 賽道查詢與檢查點判定
+    // =========================================================================
+    function findNearestTrackInfo(x, z, hintIdx) {
+      let bestIdx = 0;
+      let bestDistSq = Infinity;
+      const n = TRACK_SAMPLES_COUNT;
+
+      if (hintIdx != null && hintIdx >= 0 && hintIdx < n) {
+        for (let offset = -18; offset <= 18; offset++) {
+          const i = (hintIdx + offset + n) % n;
+          const p = trackSamples[i].pos;
+          const dx = x - p.x;
+          const dz = z - p.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < bestDistSq) {
+            bestDistSq = d2;
+            bestIdx = i;
+          }
+        }
+      }
+
+      // 若局部搜尋距離過遠，改用全賽道掃描確保絕對準確
+      if (bestDistSq > 45 * 45) {
+        for (let i = 0; i < n; i++) {
+          const p = trackSamples[i].pos;
+          const dx = x - p.x;
+          const dz = z - p.z;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < bestDistSq) {
+            bestDistSq = d2;
+            bestIdx = i;
+          }
+        }
+      }
+
+      // 對鄰近兩段線段進行精確投影，避免離散取樣跳動
+      const sCurr = trackSamples[bestIdx];
+      const sNext = trackSamples[(bestIdx + 1) % n];
+      const sPrev = trackSamples[(bestIdx - 1 + n) % n];
+
+      function projectOnSeg(a, b) {
+        const abx = b.pos.x - a.pos.x;
+        const abz = b.pos.z - a.pos.z;
+        const abLenSq = abx * abx + abz * abz || 1;
+        const apx = x - a.pos.x;
+        const apz = z - a.pos.z;
+        const t = clamp((apx * abx + apz * abz) / abLenSq, 0, 1);
+        const cx = a.pos.x + abx * t;
+        const cz = a.pos.z + abz * t;
+        const dx = x - cx;
+        const dz = z - cz;
+        const dist = Math.hypot(dx, dz);
+        return { cx, cz, dx, dz, dist, t, a, b };
+      }
+
+      const p1 = projectOnSeg(sCurr, sNext);
+      const p2 = projectOnSeg(sPrev, sCurr);
+      const best = p1.dist <= p2.dist ? p1 : p2;
+
+      const uInterp = best.a.u + ((best.b.u - best.a.u + 1) % 1) * best.t;
+      const tangentX = best.a.tangent.x * (1 - best.t) + best.b.tangent.x * best.t;
+      const tangentZ = best.a.tangent.z * (1 - best.t) + best.b.tangent.z * best.t;
+      const tLen = Math.hypot(tangentX, tangentZ) || 1;
+
+      return {
+        idx: bestIdx,
+        u: uInterp % 1,
+        cx: best.cx,
+        cz: best.cz,
+        dx: best.dx,
+        dz: best.dz,
+        dist: best.dist,
+        tx: tangentX / tLen,
+        tz: tangentZ / tLen
+      };
+    }
+
+    function updateCheckpointProgress(racer, raceTime, dt) {
+      const prevX = racer.lastCheckedX;
+      const prevZ = racer.lastCheckedZ;
+      racer.lastCheckedX = racer.x;
+      racer.lastCheckedZ = racer.z;
+
+      if (racer.finished) return false;
+
+      const cp = checkpoints[racer.nextCheckpoint];
+      const prevDot = (prevX - cp.pos.x) * cp.tangent.x + (prevZ - cp.pos.z) * cp.tangent.z;
+      const currDot = (racer.x - cp.pos.x) * cp.tangent.x + (racer.z - cp.pos.z) * cp.tangent.z;
+
+      // 必須正向穿過目前應通過的檢查點平面（prevDot < 0 且 currDot >= 0）
+      if (prevDot < 0 && currDot >= 0) {
+        const denom = currDot - prevDot;
+        const frac = denom > 1e-6 ? clamp(-prevDot / denom, 0, 1) : 1;
+        const crossX = prevX + (racer.x - prevX) * frac;
+        const crossZ = prevZ + (racer.z - prevZ) * frac;
+        const lateralDist = Math.abs(
+          (crossX - cp.pos.x) * cp.right.x + (crossZ - cp.pos.z) * cp.right.z
+        );
+
+        // 允許在主賽道或兩側安全平台內通過，但抄近路跨過內場不會命中
+        if (lateralDist <= SAFETY_APRON_HALF_WIDTH + 6) {
+          if (racer.nextCheckpoint === 0) {
+            // 完成一整圈（已照順序通過 1 → 2 → ... → 7 後再正向衝過起終點線 0）
+            const exactCrossTime = Math.max(0, raceTime - dt * (1 - frac));
+            racer.lapTimes.push(exactCrossTime - racer.lapStartTime);
+            racer.lapStartTime = exactCrossTime;
+
+            if (racer.lap >= GAME_CONFIG.totalLaps) {
+              racer.finished = true;
+              racer.finishTime = exactCrossTime;
+              racer.completedCheckpoints = GAME_CONFIG.totalLaps * NUM_CHECKPOINTS;
+              return true; // 完賽！
+            } else {
+              racer.lap += 1;
+              racer.nextCheckpoint = 1;
+              racer.completedCheckpoints = (racer.lap - 1) * NUM_CHECKPOINTS;
+            }
+          } else {
+            racer.completedCheckpoints = (racer.lap - 1) * NUM_CHECKPOINTS + racer.nextCheckpoint;
+            racer.nextCheckpoint = (racer.nextCheckpoint + 1) % NUM_CHECKPOINTS;
+          }
+        }
+      }
+      return false;
+    }
+
+    function computeRacerProgressScore(racer) {
+      if (racer.finished) {
+        return 1000000 - (racer.finishTime || 0) * 100;
+      }
+      // 已通過的檢查點數 + 朝下一個檢查點的細部進度
+      const cp = checkpoints[racer.nextCheckpoint];
+      const distToNext = Math.hypot(cp.pos.x - racer.x, cp.pos.z - racer.z);
+      const frac = clamp(1 - distToNext / (trackLength / NUM_CHECKPOINTS + 40), 0, 0.99);
+      return racer.completedCheckpoints + frac;
+    }
+
+    // =========================================================================
+    // 戰機物理更新（玩家與電腦共用同一套物理與時間差計算）
+    // =========================================================================
+    function stepRacerPhysics(racer, input, dt, speedScale) {
+      const trackInfo = findNearestTrackInfo(racer.x, racer.z, racer.lastTrackIdx);
+      racer.lastTrackIdx = trackInfo.idx;
+      racer.onTrack = trackInfo.dist <= TRACK_HALF_WIDTH;
+
+      const baseMax = GAME_CONFIG.maxSpeed * speedScale;
+      const effectiveMax = racer.onTrack ? baseMax : baseMax * GAME_CONFIG.offTrackSpeedRatio;
+      const effectiveReverseMax = effectiveMax * 0.34;
+
+      // 1. 縱向加減速（慢慢加速、放開慢慢停、煞車後可倒車）
+      if (input.throttle && !input.brake) {
+        if (racer.speed < 0) {
+          racer.speed = Math.min(0, racer.speed + GAME_CONFIG.brakeForce * dt);
+        } else if (racer.speed < effectiveMax) {
+          // 接近極速時略微平滑收斂，手感更像懸浮戰機推進
+          const headroom = clamp(1 - (racer.speed / (effectiveMax * 1.25)) * 0.35, 0.45, 1);
+          racer.speed = Math.min(effectiveMax, racer.speed + GAME_CONFIG.acceleration * headroom * dt);
+        }
+      } else if (input.brake && !input.throttle) {
+        if (racer.speed > 0.6) {
+          racer.speed = Math.max(0, racer.speed - GAME_CONFIG.brakeForce * dt);
+        } else {
+          racer.speed = Math.max(-effectiveReverseMax, racer.speed - GAME_CONFIG.acceleration * 0.65 * dt);
+        }
+      } else {
+        // 放開按鍵：與幀率無關的平滑滑行減速直到完全靜止
+        racer.speed *= Math.exp(-GAME_CONFIG.coastDrag * dt);
+        const linearStop = 4.2 * dt;
+        if (Math.abs(racer.speed) <= linearStop) {
+          racer.speed = 0;
+        } else {
+          racer.speed -= Math.sign(racer.speed) * linearStop;
+        }
+      }
+
+      // 出界超速平滑減速（不會瞬間卡死，而是明顯變慢）
+      if (racer.speed > effectiveMax) {
+        const excess = racer.speed - effectiveMax;
+        racer.speed = effectiveMax + excess * Math.exp(-3.4 * dt);
+        if (racer.speed - effectiveMax < 0.2) racer.speed = effectiveMax;
+      } else if (racer.speed < -effectiveReverseMax) {
+        const excess = -effectiveReverseMax - racer.speed;
+        racer.speed = -effectiveReverseMax - excess * Math.exp(-3.4 * dt);
+      }
+
+      // 2. 轉向控制（停著的時候不能原地轉！）
+      const absSpeed = Math.abs(racer.speed);
+      const minTurnSpeed = 1.2;
+      const fullTurnSpeed = 16.0;
+      let turnRatio = 0;
+      if (absSpeed > minTurnSpeed) {
+        turnRatio = clamp((absSpeed - minTurnSpeed) / (fullTurnSpeed - minTurnSpeed), 0, 1);
+      }
+      const steerDir = racer.speed >= 0 ? 1 : -1;
+      racer.yaw = normalizeAngle(
+        racer.yaw + input.steer * GAME_CONFIG.turnSpeed * turnRatio * steerDir * dt
+      );
+
+      // 3. 位移更新
+      const fwdX = -Math.sin(racer.yaw);
+      const fwdZ = -Math.cos(racer.yaw);
+      racer.x += fwdX * racer.speed * dt;
+      racer.z += fwdZ * racer.speed * dt;
+
+      // 4. 外側安全護欄柔性引導（防止飛出高架、絕不卡牆）
+      const postInfo = findNearestTrackInfo(racer.x, racer.z, racer.lastTrackIdx);
+      racer.lastTrackIdx = postInfo.idx;
+      racer.onTrack = postInfo.dist <= TRACK_HALF_WIDTH;
+
+      if (postInfo.dist > SAFETY_APRON_HALF_WIDTH) {
+        const nx = postInfo.dx / (postInfo.dist || 1);
+        const nz = postInfo.dz / (postInfo.dist || 1);
+        racer.x = postInfo.cx + nx * SAFETY_APRON_HALF_WIDTH;
+        racer.z = postInfo.cz + nz * SAFETY_APRON_HALF_WIDTH;
+
+        // 只削減朝牆外的速度分量，保留沿賽道滑行速度
+        const outwardDot = fwdX * racer.speed * nx + fwdZ * racer.speed * nz;
+        if (outwardDot > 0) {
+          racer.speed *= Math.exp(-2.2 * dt);
+        }
+      }
+
+      // 5. 逆向偵測（僅提示玩家，不影響操作）
+      const alignDot = fwdX * postInfo.tx + fwdZ * postInfo.tz;
+      if (racer.speed > 5 && alignDot < -0.35) {
+        racer.wrongWayTimer += dt;
+      } else {
+        racer.wrongWayTimer = Math.max(0, racer.wrongWayTimer - dt * 2.5);
+      }
+
+      // 6. 戰機視覺姿態（轉彎傾斜＋加速抬頭）
+      const targetRoll = input.steer * turnRatio * 0.36;
+      const targetPitch = input.throttle ? 0.05 : (input.brake && racer.speed > 2 ? -0.07 : 0);
+      const damp = 1 - Math.exp(-8 * dt);
+      racer.roll += (targetRoll - racer.roll) * damp;
+      racer.pitch += (targetPitch - racer.pitch) * damp;
+
+      // 7. 檢查點與圈數更新
+      const justFinished = updateCheckpointProgress(racer, raceElapsedTime, dt);
+      racer.progressScore = computeRacerProgressScore(racer);
+
+      return justFinished;
+    }
+
+    // =========================================================================
+    // 電腦對手 AI 駕駛邏輯
+    // =========================================================================
+    function computeAiInput(aiRacer, dt) {
+      const info = findNearestTrackInfo(aiRacer.x, aiRacer.z, aiRacer.lastTrackIdx);
+      aiRacer.lastTrackIdx = info.idx;
+
+      // 偶爾微調車道偏移，讓電腦路線自然不死板
+      aiRacer.aiLaneTimer += dt;
+      const desiredLane = Math.sin(aiRacer.aiLaneTimer * 0.45) * 3.8;
+
+      // 依目前車速動態決定前瞻距離
+      const lookAheadSteps = Math.round(clamp(7 + (aiRacer.speed / GAME_CONFIG.maxSpeed) * 9, 7, 16));
+      const targetSample = trackSamples[(info.idx + lookAheadSteps) % TRACK_SAMPLES_COUNT];
+      const tx = targetSample.pos.x + targetSample.right.x * desiredLane;
+      const tz = targetSample.pos.z + targetSample.right.z * desiredLane;
+
+      const toTargetYaw = Math.atan2(-(tx - aiRacer.x), -(tz - aiRacer.z));
+      const angleDiff = normalizeAngle(toTargetYaw - aiRacer.yaw);
+
+      // 偵測前方 10～26 格內最大彎道角度，提早減速過急彎
+      let maxUpcomingTurn = 0;
+      for (let k = 8; k <= 26; k += 2) {
+        const s = trackSamples[(info.idx + k) % TRACK_SAMPLES_COUNT];
+        if (s.turnAngle > maxUpcomingTurn) maxUpcomingTurn = s.turnAngle;
+      }
+
+      const aiTop = GAME_CONFIG.maxSpeed * GAME_CONFIG.aiSpeedRatio;
+      let targetSpeed = aiTop;
+      if (maxUpcomingTurn > 0.20) {
+        targetSpeed = aiTop * 0.56;
+      } else if (maxUpcomingTurn > 0.12) {
+        targetSpeed = aiTop * 0.78;
+      }
+      if (Math.abs(angleDiff) > 0.55) {
+        targetSpeed = Math.min(targetSpeed, aiTop * 0.62);
+      }
+
+      const steer = clamp(angleDiff * 2.4, -1, 1);
+      const throttle = aiRacer.speed <= targetSpeed + 0.5;
+      const brake = aiRacer.speed > targetSpeed + 12;
+
+      return { throttle, brake, steer };
+    }
+
+    // =========================================================================
+    // 比賽狀態與參賽者管理
+    // =========================================================================
+    let gameMode = "ai";             // "ai" | "mp"
+    let raceState = "menu";          // "menu" | "countdown" | "racing" | "finished"
+    let countdownTimer = 3.0;
+    let goBannerTimer = 0;
+    let raceElapsedTime = 0;
+    let finishHoldTimer = 0;
+    let menuOrbitTime = 0;
+    let bannerInfoTimer = 0;
+
+    let racers = [];
+    let localRacer = null;
+    let aiRacer = null;
+
+    // 鏡頭平滑追蹤狀態
+    const camPos = new THREE.Vector3(0, 14, 95);
+    const camLook = new THREE.Vector3(0, 2, 20);
+    let camYawSmooth = 0;
+
+    function clearRacers() {
+      for (const r of racers) {
+        scene.remove(r.visual.root);
+      }
+      racers = [];
+      localRacer = null;
+      aiRacer = null;
+    }
+
+    function getStartSlotTransform(slotIndex, totalCount) {
+      const startPos = trackCurve.getPointAt(START_GRID_U);
+      const startTan = trackCurve.getTangentAt(START_GRID_U).setY(0).normalize();
+      const startRight = new THREE.Vector3().crossVectors(startTan, upVec).normalize();
+      const yaw = Math.atan2(-startTan.x, -startTan.z);
+
+      // 依人數平均並排在寬敞主賽道上（間距 6 單位）
+      const spacing = 6.2;
+      const centerShift = (totalCount - 1) / 2;
+      const lateralOffset = (slotIndex - centerShift) * spacing;
+
+      return {
+        x: startPos.x + startRight.x * lateralOffset,
+        z: startPos.z + startRight.z * lateralOffset,
+        yaw
+      };
+    }
+
+    function createRacerEntity({ id, name, type, slotIndex, totalCount }) {
+      const theme = RACER_THEMES[slotIndex % RACER_THEMES.length];
+      const spawn = getStartSlotTransform(slotIndex, totalCount);
+      const label = type === "local" ? null : name;
+      const visual = createFighterJetMesh(theme, label);
+      scene.add(visual.root);
+
+      const startTrackIdx = Math.floor(START_GRID_U * TRACK_SAMPLES_COUNT) % TRACK_SAMPLES_COUNT;
+
+      const racer = {
+        id,
+        name,
+        type, // "local" | "ai" | "remote"
+        slotIndex,
+        theme,
+        visual,
+        x: spawn.x,
+        z: spawn.z,
+        lastCheckedX: spawn.x,
+        lastCheckedZ: spawn.z,
+        yaw: spawn.yaw,
+        speed: 0,
+        roll: 0,
+        pitch: 0,
+        hoverPhase: slotIndex * 1.4,
+        lap: 1,
+        nextCheckpoint: 1,
+        completedCheckpoints: 0,
+        progressScore: 0,
+        finished: false,
+        finishTime: null,
+        lapStartTime: 0,
+        lapTimes: [],
+        onTrack: true,
+        wrongWayTimer: 0,
+        lastTrackIdx: startTrackIdx,
+        aiLaneTimer: 0,
+        // 多人連線遠端平滑插值目標
+        netTargetX: spawn.x,
+        netTargetZ: spawn.z,
+        netTargetYaw: spawn.yaw,
+        netTargetRoll: 0,
+        netTargetSpeed: 0,
+        disconnected: false
+      };
+
+      syncRacerVisual(racer, 0);
+      return racer;
+    }
+
+    function syncRacerVisual(racer, hoverTime) {
+      const hoverY = 1.45 + Math.sin(hoverTime * 4.2 + racer.hoverPhase) * 0.14;
+      racer.visual.root.position.set(racer.x, 0, racer.z);
+      racer.visual.root.rotation.y = racer.yaw;
+
+      racer.visual.bodyGroup.position.y = hoverY;
+      racer.visual.bodyGroup.rotation.z = racer.roll;
+      racer.visual.bodyGroup.rotation.x = racer.pitch;
+
+      const speedRatio = clamp(Math.abs(racer.speed) / GAME_CONFIG.maxSpeed, 0, 1.2);
+      const flameLen = 0.45 + speedRatio * 1.45 + Math.sin(hoverTime * 28 + racer.hoverPhase) * 0.08;
+      for (const flame of racer.visual.thrusters) {
+        flame.scale.set(0.85 + speedRatio * 0.25, flameLen, 0.85 + speedRatio * 0.25);
+        flame.position.z = 2.2 + flameLen * 0.52;
+      }
+    }
+
+    function snapCameraToLocalRacer() {
+      if (!localRacer) return;
+      camYawSmooth = localRacer.yaw;
+      const fwdX = -Math.sin(camYawSmooth);
+      const fwdZ = -Math.cos(camYawSmooth);
+      camPos.set(localRacer.x - fwdX * 19.5, 9.8, localRacer.z - fwdZ * 19.5);
+      camLook.set(localRacer.x + fwdX * 20, 2.2, localRacer.z + fwdZ * 20);
+      camera.position.copy(camPos);
+      camera.lookAt(camLook);
+    }
+
+    function updateFollowCamera(dt, steerHint) {
+      if (!localRacer) return;
+
+      // 平順追隨戰機朝向，同時在轉彎時略微預先偏向前方彎道視野
+      const yawLerp = 1 - Math.exp(-5.4 * dt);
+      camYawSmooth = lerpAngle(camYawSmooth, localRacer.yaw, yawLerp);
+
+      const fwdX = -Math.sin(camYawSmooth);
+      const fwdZ = -Math.cos(camYawSmooth);
+      const rightX = Math.cos(camYawSmooth);
+      const rightZ = -Math.sin(camYawSmooth);
+
+      const speedFactor = clamp(Math.abs(localRacer.speed) / GAME_CONFIG.maxSpeed, 0, 1);
+      const camDist = 18.5 + speedFactor * 3.2;
+      const camHeight = 9.4 + speedFactor * 1.1;
+
+      const desiredPosX = localRacer.x - fwdX * camDist;
+      const desiredPosZ = localRacer.z - fwdZ * camDist;
+
+      const posLerp = 1 - Math.exp(-7.5 * dt);
+      camPos.x += (desiredPosX - camPos.x) * posLerp;
+      camPos.y += (camHeight - camPos.y) * posLerp;
+      camPos.z += (desiredPosZ - camPos.z) * posLerp;
+
+      // 視線落點在戰機前方 22 單位處，轉彎時微幅向彎道內側看，確保永遠看清前方賽道
+      const turnPeek = -steerHint * 5.2 * speedFactor;
+      const desiredLookX = localRacer.x + fwdX * 22 + rightX * turnPeek;
+      const desiredLookZ = localRacer.z + fwdZ * 22 + rightZ * turnPeek;
+
+      const lookLerp = 1 - Math.exp(-8.5 * dt);
+      camLook.x += (desiredLookX - camLook.x) * lookLerp;
+      camLook.y += (2.1 - camLook.y) * lookLerp;
+      camLook.z += (desiredLookZ - camLook.z) * lookLerp;
+
+      camera.position.copy(camPos);
+      camera.lookAt(camLook);
+    }
+
+    function showTempBanner(msg, durationSec = 2.8) {
+      bannerInfoEl.textContent = msg;
+      bannerInfoEl.style.display = "block";
+      bannerInfoTimer = durationSec;
+    }
+
+    // =========================================================================
+    // 完整重置並開始一場比賽（確保「再玩一次」全部狀態歸零）
+    // =========================================================================
+    function startSinglePlayerRace() {
+      leaveMultiplayer();
+      gameMode = "ai";
+      clearRacers();
+
+      const me = createRacerEntity({
+        id: "local",
+        name: "你",
+        type: "local",
+        slotIndex: 0,
+        totalCount: 2
+      });
+      const bot = createRacerEntity({
+        id: "ai",
+        name: "電腦對手",
+        type: "ai",
+        slotIndex: 1,
+        totalCount: 2
+      });
+
+      racers.push(me, bot);
+      localRacer = me;
+      aiRacer = bot;
+
+      beginCountdown();
+    }
+
+    function startMultiplayerRace(roster) {
+      gameMode = "mp";
+      clearRacers();
+
+      const total = roster.length;
+      roster.forEach((p, idx) => {
+        const isMe = p.id === mpState.myId;
+        const entity = createRacerEntity({
+          id: p.id,
+          name: isMe ? `${p.name}（你）` : p.name,
+          type: isMe ? "local" : "remote",
+          slotIndex: idx,
+          totalCount: total
+        });
+        racers.push(entity);
+        if (isMe) localRacer = entity;
+      });
+
+      beginCountdown();
+    }
+
+    function beginCountdown() {
+      clearKeys();
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+      mpState.syncAccum = 0;
+
+      raceState = "countdown";
+      countdownTimer = 3.0;
+      goBannerTimer = 0;
+      raceElapsedTime = 0;
+      finishHoldTimer = 0;
+      bannerInfoTimer = 0;
+
+      startScreenEl.style.display = "none";
+      resultScreenEl.style.display = "none";
+      hudEl.style.display = "block";
+      warnOfftrackEl.style.display = "none";
+      warnWrongwayEl.style.display = "none";
+      bannerInfoEl.style.display = "none";
+
+      countdownOverlayEl.style.display = "flex";
+      countdownTextEl.textContent = "3";
+
+      updateHud();
+      snapCameraToLocalRacer();
+    }
+
+    function returnToMenu() {
+      leaveMultiplayer();
+      raceState = "menu";
+      hudEl.style.display = "none";
+      countdownOverlayEl.style.display = "none";
+      resultScreenEl.style.display = "none";
+      startScreenEl.style.display = "flex";
+      mpPanelEl.style.display = "none";
+      mainModeButtonsEl.style.display = "flex";
+      setupPreviewRacers();
+    }
+
+    function setupPreviewRacers() {
+      clearRacers();
+      const preview1 = createRacerEntity({ id: "p1", name: "你", type: "local", slotIndex: 0, totalCount: 2 });
+      const preview2 = createRacerEntity({ id: "p2", name: "電腦對手", type: "ai", slotIndex: 1, totalCount: 2 });
+      racers.push(preview1, preview2);
+      localRacer = preview1;
+      aiRacer = preview2;
+    }
+
+    // =========================================================================
+    // 計算即時排名與 HUD 更新
+    // =========================================================================
+    function getSortedRacers() {
+      return [...racers].sort((a, b) => {
+        if (a.finished && b.finished) return (a.finishTime || 0) - (b.finishTime || 0);
+        if (a.finished) return -1;
+        if (b.finished) return 1;
+        return b.progressScore - a.progressScore;
+      });
+    }
+
+    function updateHud() {
+      if (!localRacer) return;
+
+      const displayLap = Math.min(localRacer.lap, GAME_CONFIG.totalLaps);
+      hudLapEl.textContent = `${displayLap} / ${GAME_CONFIG.totalLaps}`;
+
+      const sorted = getSortedRacers();
+      const myRank = sorted.findIndex((r) => r.id === localRacer.id) + 1;
+      hudRankEl.textContent = `${myRank} / ${racers.length}`;
+
+      hudTimeEl.textContent = formatTime(raceElapsedTime);
+
+      const kmh = Math.round(Math.abs(localRacer.speed) * DISPLAY_KMH_FACTOR);
+      hudSpeedEl.textContent = String(kmh);
+      const speedPct = clamp((Math.abs(localRacer.speed) / GAME_CONFIG.maxSpeed) * 100, 0, 100);
+      speedBarFillEl.style.width = `${speedPct.toFixed(1)}%`;
+
+      // 本圈檢查點進度（0..8）
+      const cpInLap = localRacer.finished
+        ? NUM_CHECKPOINTS
+        : (localRacer.nextCheckpoint === 0 ? NUM_CHECKPOINTS - 1 : localRacer.nextCheckpoint - 1);
+      hudCpTextEl.textContent = `${cpInLap} / ${NUM_CHECKPOINTS}`;
+
+      // 出界與逆向警示
+      const showOfftrack = raceState === "racing" && !localRacer.onTrack;
+      const showWrongway = raceState === "racing" && localRacer.wrongWayTimer > 0.65;
+      warnOfftrackEl.style.display = showOfftrack ? "block" : "none";
+      warnWrongwayEl.style.display = showWrongway ? "block" : "none";
+    }
+
+    function showResultScreen() {
+      raceState = "finished";
+      hudEl.style.display = "none";
+      countdownOverlayEl.style.display = "none";
+      resultScreenEl.style.display = "flex";
+      refreshResultTable();
+    }
+
+    function refreshResultTable() {
+      const sorted = getSortedRacers();
+      const myRank = sorted.findIndex((r) => r.id === localRacer.id) + 1;
+      const winner = sorted[0];
+      const iWon = winner && winner.id === localRacer.id && localRacer.finished;
+
+      if (iWon) {
+        resultHeadlineEl.textContent = "恭喜獲勝！";
+        resultHeadlineEl.className = "headline-win";
+        resultSubtextEl.textContent = `你以 ${formatTime(localRacer.finishTime)} 率先跑完 ${GAME_CONFIG.totalLaps} 圈！`;
+      } else {
+        resultHeadlineEl.textContent = gameMode === "ai" ? "惜敗！再挑戰一次" : `第 ${myRank} 名完賽`;
+        resultHeadlineEl.className = "headline-lose";
+        if (winner && winner.finished) {
+          resultSubtextEl.textContent = `${winner.name} 以 ${formatTime(winner.finishTime)} 率先跑完 ${GAME_CONFIG.totalLaps} 圈。`;
+        } else {
+          resultSubtextEl.textContent = "比賽已結束。";
+        }
+      }
+
+      resultTbodyEl.innerHTML = sorted.map((r, idx) => {
+        const isMe = r.id === localRacer.id;
+        let statusText = "";
+        if (r.finished) {
+          statusText = formatTime(r.finishTime);
+        } else if (r.disconnected) {
+          statusText = "已離線";
+        } else {
+          statusText = `進行中（第 ${Math.min(r.lap, GAME_CONFIG.totalLaps)} / ${GAME_CONFIG.totalLaps} 圈）`;
+        }
+        return `
+          <tr class="${isMe ? "is-me" : ""}">
+            <td><strong>第 ${idx + 1} 名</strong></td>
+            <td><span class="color-dot" style="background:${r.theme.css}; margin-right:8px; vertical-align:middle;"></span>${escapeHtml(r.name)}</td>
+            <td style="font-variant-numeric: tabular-nums;">${statusText}</td>
+          </tr>
+        `;
+      }).join("");
+
+      if (localRacer.lapTimes.length > 0) {
+        lapSplitsBoxEl.style.display = "flex";
+        lapSplitsBoxEl.innerHTML = localRacer.lapTimes
+          .map((t, i) => `<span>第 ${i + 1} 圈：<strong>${formatTime(t)}</strong></span>`)
+          .join("");
+      } else {
+        lapSplitsBoxEl.style.display = "none";
+      }
+
+      if (gameMode === "mp" && !mpState.isHost) {
+        btnPlayAgain.style.display = "none";
+        resultMpWaitEl.style.display = "block";
+      } else {
+        btnPlayAgain.style.display = "inline-block";
+        resultMpWaitEl.style.display = "none";
+      }
+    }
+
+    // =========================================================================
+    // 多人連線系統（PeerJS WebRTC — 單檔免架設伺服器）
+    // =========================================================================
+    const PEER_PREFIX = "aeroracer-v1-";
+    const PEER_OPTIONS = {
+      config: {
+        iceServers: [
+          { urls: "stun:stun.l.google.com:19302" },
+          { urls: "stun:stun1.l.google.com:19302" }
+        ]
+      }
+    };
+
+    const mpState = {
+      active: false,
+      isHost: false,
+      roomCode: "",
+      myId: "",
+      myName: "戰機駕駛",
+      peer: null,
+      hostConn: null,        // 訪客連向房主的連線
+      guestConns: new Map(), // 房主管理的訪客連線 Map<peerId, DataConnection>
+      roster: [],            // [{ id, name }]
+      syncAccum: 0
+    };
+
+    function generateRoomCode() {
+      const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      let code = "";
+      for (let i = 0; i < 4; i++) {
+        code += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return code;
+    }
+
+    function setMpStatus(msg) {
+      mpStatusEl.textContent = msg;
+    }
+
+    function renderMpRoster() {
+      mpPlayerListEl.innerHTML = mpState.roster.map((p, idx) => {
+        const theme = RACER_THEMES[idx % RACER_THEMES.length];
+        const tag = idx === 0 ? "（房主）" : "";
+        const meTag = p.id === mpState.myId ? " ← 你" : "";
+        return `<li><span class="color-dot" style="background:${theme.css};"></span>${escapeHtml(p.name)}${tag}${meTag}</li>`;
+      }).join("");
+
+      if (mpState.isHost) {
+        btnMpStart.style.display = "inline-block";
+        const enough = mpState.roster.length >= 2;
+        btnMpStart.disabled = !enough;
+        btnMpStart.textContent = enough
+          ? `開始連線比賽（目前 ${mpState.roster.length} 人）`
+          : "開始連線比賽（需至少 2 人）";
+      } else {
+        btnMpStart.style.display = "none";
+      }
+    }
+
+    function leaveMultiplayer() {
+      if (mpState.hostConn) {
+        try { mpState.hostConn.close(); } catch (_) {}
+      }
+      mpState.guestConns.forEach((conn) => {
+        try { conn.close(); } catch (_) {}
+      });
+      mpState.guestConns.clear();
+      if (mpState.peer) {
+        try { mpState.peer.destroy(); } catch (_) {}
+      }
+      mpState.active = false;
+      mpState.isHost = false;
+      mpState.roomCode = "";
+      mpState.myId = "";
+      mpState.peer = null;
+      mpState.hostConn = null;
+      mpState.roster = [];
+
+      mpRoomCodeBoxEl.style.display = "none";
+      mpLobbyActionsEl.style.display = "none";
+      mpChoiceRowEl.style.display = "flex";
+      mpPlayerListEl.innerHTML = "";
+    }
+
+    function broadcastFromHost(payload) {
+      mpState.guestConns.forEach((conn) => {
+        if (conn.open) {
+          try { conn.send(payload); } catch (_) {}
+        }
+      });
+    }
+
+    function handleIncomingMpData(fromPeerId, data) {
+      if (!data || !data.type) return;
+
+      if (mpState.isHost) {
+        if (data.type === "HELLO") {
+          if (mpState.roster.length >= 4) {
+            const conn = mpState.guestConns.get(fromPeerId);
+            if (conn && conn.open) conn.send({ type: "ROOM_FULL" });
+            return;
+          }
+          if (!mpState.roster.some((p) => p.id === fromPeerId)) {
+            mpState.roster.push({ id: fromPeerId, name: String(data.name || "玩家").slice(0, 10) });
+          }
+          renderMpRoster();
+          setMpStatus(`房間已就緒！目前 ${mpState.roster.length} 位玩家連線。`);
+          broadcastFromHost({ type: "LOBBY_UPDATE", roster: mpState.roster });
+        } else if (data.type === "PLAYER_STATE") {
+          applyRemoteState(fromPeerId, data.state);
+        } else if (data.type === "PLAYER_FINISH") {
+          applyRemoteFinish(fromPeerId, data.finishTime);
+          broadcastFromHost({ type: "PLAYER_FINISH", id: fromPeerId, finishTime: data.finishTime });
+        }
+      } else {
+        if (data.type === "ROOM_FULL") {
+          setMpStatus("該房間已滿（最多 4 人）。");
+          leaveMultiplayer();
+        } else if (data.type === "LOBBY_UPDATE") {
+          mpState.roster = data.roster || [];
+          renderMpRoster();
+          setMpStatus("已加入房間！等待房主按下「開始連線比賽」...");
+        } else if (data.type === "START_RACE") {
+          mpState.roster = data.roster || mpState.roster;
+          startMultiplayerRace(mpState.roster);
+        } else if (data.type === "WORLD_STATES") {
+          if (Array.isArray(data.states)) {
+            for (const st of data.states) {
+              if (st.id !== mpState.myId) {
+                applyRemoteState(st.id, st);
+              }
+            }
+          }
+        } else if (data.type === "PLAYER_FINISH") {
+          applyRemoteFinish(data.id, data.finishTime);
+        }
+      }
+    }
+
+    function applyRemoteState(id, st) {
+      const r = racers.find((item) => item.id === id);
+      if (!r || r.type !== "remote" || !st) return;
+      r.netTargetX = st.x;
+      r.netTargetZ = st.z;
+      r.netTargetYaw = st.yaw;
+      r.netTargetRoll = st.roll || 0;
+      r.netTargetSpeed = st.speed || 0;
+      r.lap = st.lap || r.lap;
+      r.completedCheckpoints = st.completedCheckpoints ?? r.completedCheckpoints;
+      r.progressScore = st.progressScore ?? r.progressScore;
+      if (st.finished && !r.finished) {
+        applyRemoteFinish(id, st.finishTime);
+      }
+    }
+
+    function applyRemoteFinish(id, finishTime) {
+      const r = racers.find((item) => item.id === id);
+      if (!r || r.finished) return;
+      r.finished = true;
+      r.finishTime = finishTime;
+      r.progressScore = computeRacerProgressScore(r);
+
+      if (raceState === "racing" && id !== mpState.myId) {
+        showTempBanner(`${r.name} 已率先衝線（${formatTime(finishTime)}）！`, 3.5);
+      } else if (raceState === "finished") {
+        refreshResultTable();
+      }
+    }
+
+    function createMpRoom() {
+      if (typeof Peer === "undefined") {
+        setMpStatus("多人連線模組尚未載入（請確認網路連線，或先使用單人對戰電腦）。");
+        return;
+      }
+      leaveMultiplayer();
+      const myName = (mpNameInput.value || "").trim() || "房主戰機";
+      mpState.myName = myName;
+      mpState.isHost = true;
+      mpState.active = true;
+      mpState.roomCode = generateRoomCode();
+
+      const peerId = PEER_PREFIX + mpState.roomCode;
+      mpState.myId = peerId;
+      mpChoiceRowEl.style.display = "none";
+      mpLobbyActionsEl.style.display = "flex";
+      setMpStatus("正在建立連線房間...");
+
+      const peer = new Peer(peerId, PEER_OPTIONS);
+      mpState.peer = peer;
+
+      peer.on("open", () => {
+        mpState.roster = [{ id: peerId, name: myName }];
+        mpRoomCodeValueEl.textContent = mpState.roomCode;
+        mpRoomCodeBoxEl.style.display = "flex";
+        renderMpRoster();
+        setMpStatus("房間已建立！把房間代碼交給朋友，朋友加入後就能開始比賽。");
+      });
+
+      peer.on("connection", (conn) => {
+        mpState.guestConns.set(conn.peer, conn);
+        conn.on("data", (data) => handleIncomingMpData(conn.peer, data));
+        conn.on("close", () => {
+          mpState.guestConns.delete(conn.peer);
+          if (raceState === "menu") {
+            mpState.roster = mpState.roster.filter((p) => p.id !== conn.peer);
+            renderMpRoster();
+            broadcastFromHost({ type: "LOBBY_UPDATE", roster: mpState.roster });
+          } else {
+            const leftRacer = racers.find((r) => r.id === conn.peer);
+            if (leftRacer) {
+              leftRacer.disconnected = true;
+              showTempBanner(`${leftRacer.name} 已離線`, 2.5);
+              if (raceState === "finished") refreshResultTable();
+            }
+          }
+        });
+      });
+
+      peer.on("error", (err) => {
+        if (err && err.type === "unavailable-id") {
+          createMpRoom();
+          return;
+        }
+        setMpStatus("連線發生錯誤（可能網路受限），請重試或使用「單人對戰電腦」。");
+      });
+    }
+
+    function joinMpRoom() {
+      if (typeof Peer === "undefined") {
+        setMpStatus("多人連線模組尚未載入（請確認網路連線，或先使用單人對戰電腦）。");
+        return;
+      }
+      const code = (mpCodeInput.value || "").trim().toUpperCase();
+      if (code.length < 4) {
+        setMpStatus("請先輸入 4 碼房間代碼。");
+        return;
+      }
+
+      leaveMultiplayer();
+      const myName = (mpNameInput.value || "").trim() || "挑戰者";
+      mpState.myName = myName;
+      mpState.isHost = false;
+      mpState.active = true;
+      mpState.roomCode = code;
+
+      mpChoiceRowEl.style.display = "none";
+      mpLobbyActionsEl.style.display = "flex";
+      btnMpStart.style.display = "none";
+      setMpStatus(`正在連線至房間 ${code}...`);
+
+      const peer = new Peer(PEER_OPTIONS);
+      mpState.peer = peer;
+
+      peer.on("open", (id) => {
+        mpState.myId = id;
+        const conn = peer.connect(PEER_PREFIX + code, { reliable: true });
+        mpState.hostConn = conn;
+
+        conn.on("open", () => {
+          conn.send({ type: "HELLO", name: myName });
+          setMpStatus("已連線房主，正在同步玩家名單...");
+        });
+
+        conn.on("data", (data) => handleIncomingMpData(PEER_PREFIX + code, data));
+
+        conn.on("close", () => {
+          if (raceState === "menu") {
+            setMpStatus("與房主的連線已中斷。");
+            leaveMultiplayer();
+          } else {
+            showTempBanner("與房主的連線已中斷", 4);
+          }
+        });
+
+        conn.on("error", () => {
+          setMpStatus("無法連上該房間，請確認房號是否正確。");
+        });
+      });
+
+      peer.on("error", () => {
+        setMpStatus("找不到此房間或連線逾時，請確認房號後再試一次。");
+        leaveMultiplayer();
+      });
+    }
+
+    function sendNetworkSync(dt) {
+      if (gameMode !== "mp" || !mpState.active || !localRacer) return;
+      mpState.syncAccum += dt;
+      if (mpState.syncAccum < 0.05) return; // 20 Hz 同步
+      mpState.syncAccum = 0;
+
+      const mySnapshot = {
+        id: localRacer.id,
+        x: localRacer.x,
+        z: localRacer.z,
+        yaw: localRacer.yaw,
+        roll: localRacer.roll,
+        speed: localRacer.speed,
+        lap: localRacer.lap,
+        completedCheckpoints: localRacer.completedCheckpoints,
+        progressScore: localRacer.progressScore,
+        finished: localRacer.finished,
+        finishTime: localRacer.finishTime
+      };
+
+      if (mpState.isHost) {
+        const allStates = racers.map((r) => ({
+          id: r.id,
+          x: r.type === "remote" ? r.netTargetX : r.x,
+          z: r.type === "remote" ? r.netTargetZ : r.z,
+          yaw: r.type === "remote" ? r.netTargetYaw : r.yaw,
+          roll: r.type === "remote" ? r.netTargetRoll : r.roll,
+          speed: r.type === "remote" ? r.netTargetSpeed : r.speed,
+          lap: r.lap,
+          completedCheckpoints: r.completedCheckpoints,
+          progressScore: r.progressScore,
+          finished: r.finished,
+          finishTime: r.finishTime
+        }));
+        broadcastFromHost({ type: "WORLD_STATES", states: allStates });
+      } else if (mpState.hostConn && mpState.hostConn.open) {
+        try {
+          mpState.hostConn.send({ type: "PLAYER_STATE", state: mySnapshot });
+        } catch (_) {}
+      }
+    }
+
+    // =========================================================================
+    // UI 按鈕事件綁定
+    // =========================================================================
+    btnStartAi.addEventListener("click", () => {
+      startSinglePlayerRace();
+    });
+
+    btnOpenMp.addEventListener("click", () => {
+      mainModeButtonsEl.style.display = "none";
+      mpPanelEl.style.display = "block";
+      setMpStatus("請選擇「建立房間」取得房號，或輸入朋友的房間代碼加入。");
+    });
+
+    btnMpClose.addEventListener("click", () => {
+      leaveMultiplayer();
+      mpPanelEl.style.display = "none";
+      mainModeButtonsEl.style.display = "flex";
+    });
+
+    btnMpHost.addEventListener("click", createMpRoom);
+    btnMpJoin.addEventListener("click", joinMpRoom);
+
+    btnMpCopy.addEventListener("click", () => {
+      if (!mpState.roomCode) return;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(mpState.roomCode).then(() => {
+          btnMpCopy.textContent = "已複製！";
+          setTimeout(() => { btnMpCopy.textContent = "複製代碼"; }, 1400);
+        }).catch(() => {});
+      }
+    });
+
+    btnMpCopyLink.addEventListener("click", () => {
+      if (!mpState.roomCode) return;
+      const inviteUrl = new URL(window.location.href);
+      inviteUrl.searchParams.set("room", mpState.roomCode);
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(inviteUrl.toString()).then(() => {
+          btnMpCopyLink.textContent = "已複製連結！";
+          setTimeout(() => { btnMpCopyLink.textContent = "複製邀請連結"; }, 1600);
+        }).catch(() => {});
+      }
+    });
+
+    // 若網址帶有 ?room=XXXX，自動展開多人大廳並預填房號，朋友點連結即可加入
+    (function checkInviteRoomParam() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const roomParam = (params.get("room") || "").trim().toUpperCase();
+        if (roomParam.length >= 4) {
+          mainModeButtonsEl.style.display = "none";
+          mpPanelEl.style.display = "block";
+          mpCodeInput.value = roomParam.slice(0, 6);
+          setMpStatus(`已自動填入邀請房號 ${mpCodeInput.value}，填好暱稱後按「加入房間」即可連線！`);
+        }
+      } catch (_) {}
+    })();
+
+    btnMpStart.addEventListener("click", () => {
+      if (!mpState.isHost || mpState.roster.length < 2) return;
+      broadcastFromHost({ type: "START_RACE", roster: mpState.roster });
+      startMultiplayerRace(mpState.roster);
+    });
+
+    btnMpLeave.addEventListener("click", () => {
+      leaveMultiplayer();
+      setMpStatus("已離開房間。");
+    });
+
+    btnPlayAgain.addEventListener("click", () => {
+      if (gameMode === "mp" && mpState.active && mpState.isHost) {
+        broadcastFromHost({ type: "START_RACE", roster: mpState.roster });
+        startMultiplayerRace(mpState.roster);
+      } else {
+        startSinglePlayerRace();
+      }
+    });
+
+    btnBackMenu.addEventListener("click", returnToMenu);
+
+    // =========================================================================
+    // 戰機彼此柔性和緩推開（避免兩台戰機完全重疊）
+    // =========================================================================
+    function resolveSoftCollisions() {
+      const minDist = 3.8;
+      for (let i = 0; i < racers.length; i++) {
+        for (let j = i + 1; j < racers.length; j++) {
+          const a = racers[i];
+          const b = racers[j];
+          const dx = b.x - a.x;
+          const dz = b.z - a.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.001 && dist < minDist) {
+            const push = (minDist - dist) * 0.5;
+            const nx = dx / dist;
+            const nz = dz / dist;
+            if (a.type !== "remote") {
+              a.x -= nx * push;
+              a.z -= nz * push;
+            }
+            if (b.type !== "remote") {
+              b.x += nx * push;
+              b.z += nz * push;
+            }
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 主遊戲迴圈（全程以時間差 dt 計算，快慢電腦速度一致）
+    // =========================================================================
+    setupPreviewRacers();
+
+    let lastTimestamp = performance.now();
+    let totalHoverTime = 0;
+
+    function animate(now) {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min((now - lastTimestamp) / 1000, 0.05);
+      lastTimestamp = now;
+      totalHoverTime += dt;
+
+      if (bannerInfoTimer > 0) {
+        bannerInfoTimer -= dt;
+        if (bannerInfoTimer <= 0) {
+          bannerInfoEl.style.display = "none";
+        }
+      }
+
+      if (raceState === "menu") {
+        // 開始畫面背景：平順環繞展示高架賽道與起跑線上的科幻戰機
+        menuOrbitTime += dt * 0.22;
+        const centerX = 0;
+        const centerZ = 35;
+        camera.position.set(
+          centerX + Math.sin(menuOrbitTime) * 44,
+          19 + Math.sin(menuOrbitTime * 1.4) * 3,
+          centerZ + Math.cos(menuOrbitTime) * 44
+        );
+        camera.lookAt(0, 3, 18);
+
+        for (const r of racers) {
+          syncRacerVisual(r, totalHoverTime);
+        }
+      } else if (raceState === "countdown") {
+        countdownTimer -= dt;
+        if (countdownTimer > 2.0) {
+          countdownTextEl.textContent = "3";
+        } else if (countdownTimer > 1.0) {
+          countdownTextEl.textContent = "2";
+        } else if (countdownTimer > 0.0) {
+          countdownTextEl.textContent = "1";
+        } else {
+          raceState = "racing";
+          countdownTextEl.textContent = "出發！";
+          goBannerTimer = 0.75;
+        }
+
+        for (const r of racers) {
+          syncRacerVisual(r, totalHoverTime);
+        }
+        updateFollowCamera(dt, 0);
+      } else if (raceState === "racing") {
+        if (goBannerTimer > 0) {
+          goBannerTimer -= dt;
+          if (goBannerTimer <= 0) {
+            countdownOverlayEl.style.display = "none";
+          }
+        }
+
+        raceElapsedTime += dt;
+
+        // 1. 讀取玩家操作
+        const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+        const localInput = {
+          throttle: keys.up,
+          brake: keys.down,
+          steer: steerInput
+        };
+
+        // 2. 更新本地玩家戰機
+        if (localRacer) {
+          const localFinishedNow = stepRacerPhysics(localRacer, localInput, dt, 1.0);
+          if (localFinishedNow) {
+            if (gameMode === "mp" && mpState.active) {
+              const payload = { type: "PLAYER_FINISH", id: localRacer.id, finishTime: localRacer.finishTime };
+              if (mpState.isHost) {
+                broadcastFromHost(payload);
+              } else if (mpState.hostConn && mpState.hostConn.open) {
+                try { mpState.hostConn.send(payload); } catch (_) {}
+              }
+            }
+            finishHoldTimer = 0.55;
+          }
+        }
+
+        // 3. 更新電腦對手（單人模式）
+        if (gameMode === "ai" && aiRacer) {
+          const aiInput = computeAiInput(aiRacer, dt);
+          const aiFinishedNow = stepRacerPhysics(aiRacer, aiInput, dt, GAME_CONFIG.aiSpeedRatio);
+          if (aiFinishedNow && finishHoldTimer <= 0) {
+            finishHoldTimer = 0.55;
+          }
+        }
+
+        // 4. 更新遠端連線玩家（平滑插值）
+        if (gameMode === "mp") {
+          const netLerp = 1 - Math.exp(-12 * dt);
+          for (const r of racers) {
+            if (r.type === "remote") {
+              r.x += (r.netTargetX - r.x) * netLerp;
+              r.z += (r.netTargetZ - r.z) * netLerp;
+              r.yaw = lerpAngle(r.yaw, r.netTargetYaw, netLerp);
+              r.roll += (r.netTargetRoll - r.roll) * netLerp;
+              r.speed += (r.netTargetSpeed - r.speed) * netLerp;
+            }
+          }
+          sendNetworkSync(dt);
+        }
+
+        resolveSoftCollisions();
+
+        for (const r of racers) {
+          syncRacerVisual(r, totalHoverTime);
+        }
+
+        updateFollowCamera(dt, steerInput);
+        updateHud();
+
+        // 5. 完賽後短暫滑行進入結果畫面
+        if (finishHoldTimer > 0) {
+          finishHoldTimer -= dt;
+          if (finishHoldTimer <= 0) {
+            showResultScreen();
+          }
+        }
+      } else if (raceState === "finished") {
+        // 結果畫面背後讓戰機慢慢滑行減速，並持續接收多人完賽更新
+        if (localRacer) {
+          stepRacerPhysics(localRacer, { throttle: false, brake: false, steer: 0 }, dt, 1.0);
+        }
+        if (gameMode === "ai" && aiRacer) {
+          stepRacerPhysics(aiRacer, { throttle: false, brake: false, steer: 0 }, dt, 1.0);
+        }
+        if (gameMode === "mp") {
+          const netLerp = 1 - Math.exp(-10 * dt);
+          for (const r of racers) {
+            if (r.type === "remote") {
+              r.x += (r.netTargetX - r.x) * netLerp;
+              r.z += (r.netTargetZ - r.z) * netLerp;
+              r.yaw = lerpAngle(r.yaw, r.netTargetYaw, netLerp);
+              r.speed += (r.netTargetSpeed - r.speed) * netLerp;
+            }
+          }
+          sendNetworkSync(dt);
+        }
+        for (const r of racers) {
+          syncRacerVisual(r, totalHoverTime);
+        }
+        updateFollowCamera(dt, 0);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    requestAnimationFrame(animate);
+  </script>
+</body>
+</html>

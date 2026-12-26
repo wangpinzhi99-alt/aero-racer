@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AERO GT 天際賽車 — 3D 未來科技甩尾賽車</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Crect x='20' y='10' width='24' height='44' rx='8' fill='%2338bdf8'/%3E%3Crect x='13' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='13' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='25' y='22' width='14' height='16' rx='4' fill='%230f172a'/%3E%3C/svg%3E" />
-  <script type="module" crossorigin src="./assets/index-DA9xrAd1.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-p1RQ5K0_.css">
+  <script type="module" crossorigin src="./assets/index-BlXh8DD0.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B1sTmSu1.css">
 </head>
 <body>
   <div id="game-canvas-wrap"></div>
@@ -28,6 +28,7 @@
     <div id="hud-top-right" class="hud-panel">
       <div class="hud-label">計時</div>
       <div id="hud-time" class="hud-value">00:00.00</div>
+      <button id="btn-hud-mute" class="hud-audio-btn" type="button" title="按 M 切換靜音">🔊 音效 [M]</button>
     </div>
 
     <div id="hud-banners">
@@ -76,7 +77,7 @@
         <div class="brand-mark">AERO<span>GT</span></div>
         <div class="brand-sub">
           <div class="brand-zh">天際賽車</div>
-          <div class="brand-meta">STREET DRIFT GP · V6</div>
+          <div class="brand-meta">TUNING &amp; AUDIO · V7</div>
         </div>
       </div>
 
@@ -88,9 +89,15 @@
         <button class="nav-tab" type="button" data-tab="controls">操作說明</button>
       </nav>
 
-      <div class="topbar-pill">
-        <span class="live-dot"></span>
-        <span id="topbar-map-name">白銀高空測試場</span>
+      <div class="topbar-right">
+        <div class="audio-pill" title="調整遊戲音效音量或按 M 靜音">
+          <button id="btn-audio-mute" class="audio-icon-btn" type="button" aria-label="切換靜音">🔊</button>
+          <input id="audio-volume-slider" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="主音量" />
+        </div>
+        <div class="topbar-pill">
+          <span class="live-dot"></span>
+          <span id="topbar-map-name">白銀高空測試場</span>
+        </div>
       </div>
     </header>
 
@@ -105,7 +112,7 @@
           <button type="button" class="summary-chip" id="chip-goto-garage">
             <span class="chip-label">出賽車輛</span>
             <strong id="summary-car-name">極光方程式</strong>
-            <span class="chip-arrow">更換 ›</span>
+            <span class="chip-arrow" id="summary-mod-badge">改裝車庫 ›</span>
           </button>
           <button type="button" class="summary-chip" id="chip-goto-tracks">
             <span class="chip-label">比賽賽道</span>
@@ -145,6 +152,7 @@
           <span><kbd>WASD</kbd>／<kbd>方向鍵</kbd> 駕駛</span>
           <span><kbd class="k-gold">空白鍵</kbd> 甩尾</span>
           <span><kbd class="k-nitro">E</kbd>/<kbd class="k-nitro">N</kbd> 氮氣</span>
+          <span><kbd>M</kbd> 靜音</span>
         </div>
 
         <button id="btn-start-ai" class="cta-launch" type="button">
@@ -153,15 +161,39 @@
         </button>
       </section>
 
-      <!-- 分頁 2：車庫改裝 -->
+      <!-- 分頁 2：車庫自由改裝中心 -->
       <section class="tab-pane" data-pane="garage">
-        <div class="pane-kicker">VEHICLE GARAGE &amp; PAINT</div>
-        <h2 class="pane-title">選擇賽車與烤漆</h2>
-        <div id="vehicle-picker" class="card-stack"></div>
+        <div class="pane-kicker">CUSTOM TUNING WORKSHOP</div>
+        <div class="garage-header-row">
+          <h2 class="pane-title">車庫自由改裝</h2>
+          <button id="btn-rev-preview" class="rev-btn" type="button" title="催一下油門試聽改裝聲浪！">🔊 催油門</button>
+        </div>
 
-        <div class="paint-section">
-          <div class="group-label">車身塗裝烤漆</div>
-          <div id="paint-picker" class="paint-row"></div>
+        <div class="subtab-bar" role="tablist">
+          <button class="subtab-btn active" type="button" data-gsub="base">車款塗裝</button>
+          <button class="subtab-btn" type="button" data-gsub="visual">外觀套件</button>
+          <button class="subtab-btn" type="button" data-gsub="perf">性能調校</button>
+        </div>
+
+        <!-- 車庫子分頁 A：車款與烤漆 -->
+        <div class="gsub-pane active" data-gpane="base">
+          <div id="vehicle-picker" class="card-stack"></div>
+          <div class="paint-section">
+            <div class="group-label">車身塗裝烤漆</div>
+            <div id="paint-picker" class="paint-row"></div>
+          </div>
+        </div>
+
+        <!-- 車庫子分頁 B：外觀套件與聲浪 -->
+        <div class="gsub-pane" data-gpane="visual">
+          <div id="visual-mods-panel" class="mods-stack"></div>
+        </div>
+
+        <!-- 車庫子分頁 C：性能改裝升級 -->
+        <div class="gsub-pane" data-gpane="perf">
+          <div class="group-label">一鍵套用改裝方案</div>
+          <div id="perf-presets-row" class="preset-grid"></div>
+          <div id="perf-mods-panel" class="perf-stack"></div>
         </div>
       </section>
 
@@ -217,7 +249,7 @@
         <div class="manual-list">
           <div class="manual-item">
             <div class="manual-keys"><kbd>↑</kbd> <kbd>W</kbd></div>
-            <div><strong>加速前進</strong><br /><span>平順加速，放開會自然滑行減速。</span></div>
+            <div><strong>加速前進</strong><br /><span>平順加速，放開會自然滑行減速；倒數時按住可原地催油門！</span></div>
           </div>
           <div class="manual-item">
             <div class="manual-keys"><kbd>↓</kbd> <kbd>S</kbd></div>
@@ -229,16 +261,16 @@
           </div>
           <div class="manual-item">
             <div class="manual-keys"><kbd class="k-gold">空白鍵</kbd> <kbd class="k-gold">Shift</kbd></div>
-            <div><strong>街頭鐘擺連甩</strong><br /><span>入彎按住即可大角度帥氣拉煙橫移，左右自由反打就能 S 彎連甩（內建陀螺儀防失控絕不打轉）；放開 0.28 秒平順回正並觸發藍焰／金焰加速！</span></div>
+            <div><strong>街頭鐘擺連甩</strong><br /><span>入彎按住即可大角度拉煙橫移＋輪胎尖叫，左右反打就能 S 彎連甩；放開 0.28 秒平順回正並觸發藍焰／金焰加速！</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> <kbd class="k-nitro">X</kbd></div>
-            <div><strong>氮氣加速</strong><br /><span>按住噴射極速紫藍氮氣！甩尾與跑完一圈皆會大幅補充氮氣。</span></div>
+            <div class="manual-keys"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> <kbd class="k-nitro">X</kbd> ／ <kbd>M</kbd></div>
+            <div><strong>氮氣噴射 ／ 靜音切換</strong><br /><span>按住噴射紫藍氮氣；按 M 鍵可隨時開關賽車音效。</span></div>
           </div>
         </div>
         <p class="manual-footnote">
           • 勝負規則：依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝（倒車與抄近路不計圈）。<br />
-          • 跑道邊界設有實體護欄與科技圍欄，擦撞會冒火花並沿牆導回賽道，絕不卡死。
+          • 所有車庫外觀與性能改裝會自動儲存，下次開網頁直接保留你的戰車！
         </p>
       </section>
     </aside>
@@ -250,14 +282,15 @@
           <div id="spotlight-en" class="spotlight-en">AERO FORMULA-X</div>
           <div id="spotlight-zh" class="spotlight-zh">極光方程式</div>
         </div>
-        <span id="spotlight-tag" class="spotlight-tag">平衡 F1 賽車</span>
+        <span id="spotlight-tag" class="spotlight-tag">原廠設定</span>
       </div>
       <div class="stat-bars">
-        <div class="stat-row"><span>極速</span><div class="stat-track"><div id="stat-speed" class="stat-fill"></div></div></div>
-        <div class="stat-row"><span>加速</span><div class="stat-track"><div id="stat-accel" class="stat-fill"></div></div></div>
-        <div class="stat-row"><span>操控</span><div class="stat-track"><div id="stat-handling" class="stat-fill"></div></div></div>
-        <div class="stat-row"><span>甩尾</span><div class="stat-track"><div id="stat-drift" class="stat-fill"></div></div></div>
+        <div class="stat-row"><span>極速</span><div class="stat-track"><div id="stat-speed" class="stat-fill"></div></div><em id="stat-speed-val">84</em></div>
+        <div class="stat-row"><span>加速</span><div class="stat-track"><div id="stat-accel" class="stat-fill"></div></div><em id="stat-accel-val">86</em></div>
+        <div class="stat-row"><span>操控</span><div class="stat-track"><div id="stat-handling" class="stat-fill"></div></div><em id="stat-handling-val">88</em></div>
+        <div class="stat-row"><span>甩尾</span><div class="stat-track"><div id="stat-drift" class="stat-fill"></div></div><em id="stat-drift-val">86</em></div>
       </div>
+      <div class="orbit-hint">拖曳右側空白畫面可 360° 旋轉賞車</div>
     </div>
   </div>
 

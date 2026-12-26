@@ -1,5 +1,6 @@
 import Peer, { type DataConnection } from "peerjs";
-import type { MapId, MpPlayerInfo, MpRacerSnapshot, SpeedPresetId, VehicleId } from "./types";
+import { sanitizeCarMods } from "./mods";
+import type { CarModConfig, MapId, MpPlayerInfo, MpRacerSnapshot, SpeedPresetId, VehicleId } from "./types";
 
 const PEER_PREFIX = "aeroracer-v5-";
 const PEER_OPTIONS = {
@@ -81,7 +82,7 @@ export class MultiplayerManager {
     });
   }
 
-  createRoom(myName: string, vehicleId: VehicleId, paintId: string): void {
+  createRoom(myName: string, vehicleId: VehicleId, paintId: string, mods?: CarModConfig): void {
     this.leave();
     this.isHost = true;
     this.active = true;
@@ -94,7 +95,7 @@ export class MultiplayerManager {
     this.peer = peer;
 
     peer.on("open", () => {
-      this.roster = [{ id: peerId, name: myName, vehicleId, paintId }];
+      this.roster = [{ id: peerId, name: myName, vehicleId, paintId, mods }];
       this.cb.onRoomCreated(this.roomCode);
       this.cb.onRosterChange(this.roster, true, this.myId);
       this.cb.onStatus("房間已建立！分享代碼或邀請連結給朋友加入。");
@@ -117,14 +118,14 @@ export class MultiplayerManager {
 
     peer.on("error", (err: { type?: string }) => {
       if (err && err.type === "unavailable-id") {
-        this.createRoom(myName, vehicleId, paintId);
+        this.createRoom(myName, vehicleId, paintId, mods);
         return;
       }
       this.cb.onStatus("連線發生錯誤（可能網路受限），請重試或改玩單人模式。");
     });
   }
 
-  joinRoom(codeRaw: string, myName: string, vehicleId: VehicleId, paintId: string): void {
+  joinRoom(codeRaw: string, myName: string, vehicleId: VehicleId, paintId: string, mods?: CarModConfig): void {
     const code = codeRaw.trim().toUpperCase();
     if (code.length < 4) {
       this.cb.onStatus("請先輸入 4 碼房間代碼。");
@@ -146,7 +147,7 @@ export class MultiplayerManager {
       this.hostConn = conn;
 
       conn.on("open", () => {
-        conn.send({ type: "HELLO", name: myName, vehicleId, paintId });
+        conn.send({ type: "HELLO", name: myName, vehicleId, paintId, mods });
         this.cb.onStatus("已連線房主，正在同步玩家名單...");
       });
 
@@ -174,19 +175,20 @@ export class MultiplayerManager {
     });
   }
 
-  updateMyLoadout(vehicleId: VehicleId, paintId: string): void {
+  updateMyLoadout(vehicleId: VehicleId, paintId: string, mods?: CarModConfig): void {
     if (!this.active || !this.cb.isInMenu()) return;
     if (this.isHost) {
       const me = this.roster.find((p) => p.id === this.myId);
       if (me) {
         me.vehicleId = vehicleId;
         me.paintId = paintId;
+        me.mods = mods;
       }
       this.cb.onRosterChange(this.roster, true, this.myId);
       this.broadcastFromHost({ type: "LOBBY_UPDATE", roster: this.roster });
     } else if (this.hostConn && this.hostConn.open) {
       try {
-        this.hostConn.send({ type: "SET_LOADOUT", vehicleId, paintId });
+        this.hostConn.send({ type: "SET_LOADOUT", vehicleId, paintId, mods });
       } catch { /* ignore */ }
     }
   }
@@ -242,7 +244,8 @@ export class MultiplayerManager {
             id: fromPeerId,
             name: String(data.name || "車手").slice(0, 10),
             vehicleId: (data.vehicleId as VehicleId) || "formula",
-            paintId: String(data.paintId || "azure")
+            paintId: String(data.paintId || "azure"),
+            mods: sanitizeCarMods(data.mods)
           });
         }
         this.cb.onRosterChange(this.roster, true, this.myId);
@@ -253,6 +256,7 @@ export class MultiplayerManager {
         if (item) {
           item.vehicleId = (data.vehicleId as VehicleId) || item.vehicleId;
           item.paintId = String(data.paintId || item.paintId);
+          if (data.mods) item.mods = sanitizeCarMods(data.mods);
           this.cb.onRosterChange(this.roster, true, this.myId);
           this.broadcastFromHost({ type: "LOBBY_UPDATE", roster: this.roster });
         }

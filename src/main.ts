@@ -1,6 +1,7 @@
 import "./styles.css";
 import * as THREE from "three";
 import { computeAiInput } from "./ai";
+import { SoundEngine } from "./audio";
 import {
   DISPLAY_KMH_FACTOR,
   DRIFT_TIER1_TIME,
@@ -22,11 +23,35 @@ import {
 } from "./data";
 import { EffectsManager } from "./effects";
 import { buildTrackSvgPreview, drawRaceMinimap } from "./minimap";
+import {
+  BODYKIT_OPTIONS,
+  ENGINE_TONE_OPTIONS,
+  EXHAUST_OPTIONS,
+  MOD_PRESETS,
+  PERF_UPGRADE_DEFS,
+  RIM_COLOR_OPTIONS,
+  RIM_STYLE_OPTIONS,
+  SPOILER_OPTIONS,
+  STANCE_OPTIONS,
+  UNDERGLOW_OPTIONS,
+  cloneCarMods,
+  computeEffectiveStats,
+  computeModMultipliers,
+  createDefaultCarMods,
+  loadSavedGarage,
+  sanitizeCarMods,
+  saveGarage
+} from "./mods";
 import { MultiplayerManager } from "./multiplayer";
-import { resolveSoftCollisions, stepRacerPhysics } from "./physics";
+import { resolveSoftCollisions, stepRacerPhysics, type PhysicsSoundCallbacks } from "./physics";
 import { buildTrackData } from "./tracks";
 import type {
+  BodyKitId,
+  CarModConfig,
+  CarPerformanceMods,
   DifficultyId,
+  EngineToneId,
+  ExhaustId,
   GameMode,
   MapId,
   MpPlayerInfo,
@@ -34,8 +59,12 @@ import type {
   PaintTheme,
   RaceState,
   Racer,
+  RimStyleId,
   SpeedPresetId,
+  SpoilerId,
+  StanceId,
   TrackData,
+  UnderglowId,
   VehicleId
 } from "./types";
 import { clamp, escapeHtml, formatTime, lerpAngle } from "./utils";
@@ -66,18 +95,26 @@ const warnWrongwayEl = byId<HTMLDivElement>("warn-wrongway");
 const bannerInfoEl = byId<HTMLDivElement>("banner-info");
 const minimapCanvas = byId<HTMLCanvasElement>("minimap-canvas");
 const minimapCtx = minimapCanvas.getContext("2d")!;
+const btnHudMute = byId<HTMLButtonElement>("btn-hud-mute");
 
 const countdownOverlayEl = byId<HTMLDivElement>("countdown-overlay");
 const countdownTextEl = byId<HTMLDivElement>("countdown-text");
 
 const menuShellEl = byId<HTMLDivElement>("menu-shell");
 const topbarMapNameEl = byId<HTMLSpanElement>("topbar-map-name");
+const btnAudioMute = byId<HTMLButtonElement>("btn-audio-mute");
+const audioVolumeSlider = byId<HTMLInputElement>("audio-volume-slider");
 const summaryCarNameEl = byId<HTMLElement>("summary-car-name");
+const summaryModBadgeEl = byId<HTMLElement>("summary-mod-badge");
 const summaryMapNameEl = byId<HTMLElement>("summary-map-name");
 const chipGotoGarage = byId<HTMLButtonElement>("chip-goto-garage");
 const chipGotoTracks = byId<HTMLButtonElement>("chip-goto-tracks");
+const btnRevPreview = byId<HTMLButtonElement>("btn-rev-preview");
 const vehiclePickerEl = byId<HTMLDivElement>("vehicle-picker");
 const paintPickerEl = byId<HTMLDivElement>("paint-picker");
+const visualModsPanelEl = byId<HTMLDivElement>("visual-mods-panel");
+const perfPresetsRowEl = byId<HTMLDivElement>("perf-presets-row");
+const perfModsPanelEl = byId<HTMLDivElement>("perf-mods-panel");
 const mapPickerEl = byId<HTMLDivElement>("map-picker");
 const diffPillsEl = byId<HTMLDivElement>("diff-pills");
 const speedPillsEl = byId<HTMLDivElement>("speed-pills");
@@ -93,6 +130,10 @@ const statSpeedEl = byId<HTMLDivElement>("stat-speed");
 const statAccelEl = byId<HTMLDivElement>("stat-accel");
 const statHandlingEl = byId<HTMLDivElement>("stat-handling");
 const statDriftEl = byId<HTMLDivElement>("stat-drift");
+const statSpeedValEl = byId<HTMLElement>("stat-speed-val");
+const statAccelValEl = byId<HTMLElement>("stat-accel-val");
+const statHandlingValEl = byId<HTMLElement>("stat-handling-val");
+const statDriftValEl = byId<HTMLElement>("stat-drift-val");
 
 const mpNameInput = byId<HTMLInputElement>("mp-name-input");
 const mpChoiceRowEl = byId<HTMLDivElement>("mp-choice-row");
@@ -121,10 +162,46 @@ const resultMpWaitEl = byId<HTMLDivElement>("result-mp-wait");
 ruleLapsTextEl.textContent = String(GAME_CONFIG.totalLaps);
 
 // ============================================================================
-// 玩家選擇與狀態
+// Web Audio 賽車音效引擎與靜音控制
 // ============================================================================
-let selectedVehicleId: VehicleId = "formula";
-let selectedPaintId = "azure";
+const sound = new SoundEngine();
+
+function syncAudioUi(): void {
+  const muted = sound.isMuted();
+  const volPct = Math.round(sound.getVolume() * 100);
+  btnAudioMute.textContent = muted || volPct === 0 ? "🔇" : volPct < 45 ? "🔉" : "🔊";
+  audioVolumeSlider.value = String(muted ? 0 : volPct);
+  btnHudMute.textContent = muted || volPct === 0 ? "🔇 已靜音 [M]" : "🔊 音效 [M]";
+}
+
+function handleToggleMute(): void {
+  sound.unlock();
+  sound.toggleMute();
+  syncAudioUi();
+  if (!sound.isMuted()) sound.playUiClick();
+}
+
+btnAudioMute.addEventListener("click", handleToggleMute);
+btnHudMute.addEventListener("click", handleToggleMute);
+audioVolumeSlider.addEventListener("input", () => {
+  sound.unlock();
+  sound.setVolume(Number(audioVolumeSlider.value) / 100);
+  syncAudioUi();
+});
+syncAudioUi();
+
+// 首次互動自動解鎖瀏覽器 AudioContext
+const unlockOnce = () => sound.unlock();
+window.addEventListener("pointerdown", unlockOnce, { passive: true });
+window.addEventListener("keydown", unlockOnce, { passive: true });
+
+// ============================================================================
+// 玩家選擇與狀態（自動載入車庫改裝存檔）
+// ============================================================================
+const savedGarage = loadSavedGarage();
+let selectedVehicleId: VehicleId = savedGarage?.vehicleId ?? "formula";
+let selectedPaintId = savedGarage?.paintId ?? "azure";
+let selectedMods: CarModConfig = savedGarage?.mods ?? createDefaultCarMods();
 let selectedMapId: MapId = "silver";
 let selectedDifficulty: DifficultyId = "normal";
 let selectedSpeedPreset: SpeedPresetId = "standard";
@@ -135,16 +212,27 @@ let raceState: RaceState = "menu";
 let activeDifficulty: DifficultyId = "normal";
 let activeSpeedPreset: SpeedPresetId = "standard";
 let countdownTimer = 3.0;
+let lastCountdownStep = 4;
 let goBannerTimer = 0;
 let raceElapsedTime = 0;
 let finishHoldTimer = 0;
 let menuOrbitAngle = 0.55;
+let menuDragPauseTimer = 0;
+let showroomRevTimer = 0;
 let bannerInfoTimer = 0;
 let firstFinisherAnnounced = false;
 
 let currentTrack: TrackData | null = null;
 let racers: Racer[] = [];
 let localRacer: Racer | null = null;
+
+function persistGarage(): void {
+  saveGarage({
+    vehicleId: selectedVehicleId,
+    paintId: selectedPaintId,
+    mods: selectedMods
+  });
+}
 
 // ============================================================================
 // Three.js 場景、燈光、鏡頭與特效池
@@ -163,6 +251,26 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 canvasWrap.appendChild(renderer.domElement);
+
+// 展示間 360° 拖曳旋轉賞車
+let isDraggingOrbit = false;
+let lastDragX = 0;
+renderer.domElement.addEventListener("pointerdown", (e) => {
+  if (raceState !== "menu") return;
+  isDraggingOrbit = true;
+  lastDragX = e.clientX;
+  menuDragPauseTimer = 2.6;
+});
+window.addEventListener("pointermove", (e) => {
+  if (!isDraggingOrbit || raceState !== "menu") return;
+  const dx = e.clientX - lastDragX;
+  lastDragX = e.clientX;
+  menuOrbitAngle -= dx * 0.0085;
+  menuDragPauseTimer = 2.6;
+});
+window.addEventListener("pointerup", () => {
+  isDraggingOrbit = false;
+});
 
 const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9ab3cc, 1.0);
 hemiLight.position.set(0, 220, 0);
@@ -185,7 +293,7 @@ window.addEventListener("resize", () => {
 });
 
 // ============================================================================
-// 鍵盤控制（方向鍵／WASD、Space／Shift 甩尾、E／N／X 氮氣；防止捲動網頁）
+// 鍵盤控制（方向鍵／WASD、Space／Shift 甩尾、E／N／X 氮氣、M 靜音；防止捲動網頁）
 // ============================================================================
 const keys = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
 
@@ -211,6 +319,11 @@ window.addEventListener(
       if (!isTypingInInput(e)) e.preventDefault();
     }
     if (isTypingInInput(e)) return;
+
+    if (e.code === "KeyM" && !e.repeat) {
+      handleToggleMute();
+      return;
+    }
 
     if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = true;
     if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = true;
@@ -306,12 +419,28 @@ function getStartSlotTransform(track: TrackData, slotIndex: number, totalCount: 
   };
 }
 
+function createAiVisualMods(index: number, themeCss: string): CarModConfig {
+  const mods = createDefaultCarMods();
+  const spoilers: SpoilerId[] = ["stock", "gt", "ducktail", "stock"];
+  const kits: BodyKitId[] = ["stock", "street", "widebody", "street"];
+  const rims: RimStyleId[] = ["five", "mesh", "aero"];
+  const exhausts: ExhaustId[] = ["dual", "quad", "center"];
+  mods.visual.spoiler = spoilers[index % spoilers.length];
+  mods.visual.bodyKit = kits[index % kits.length];
+  mods.visual.rimStyle = rims[index % rims.length];
+  mods.visual.rimColor = themeCss;
+  mods.visual.exhaust = exhausts[index % exhausts.length];
+  mods.visual.underglow = index % 3 === 0 ? "cyan" : "none";
+  return mods;
+}
+
 function createRacerEntity(opts: {
   id: string;
   name: string;
   type: "local" | "ai" | "remote";
   vehicleId: VehicleId;
   theme: PaintTheme;
+  mods: CarModConfig;
   slotIndex: number;
   totalCount: number;
   aiSpeedScale: number;
@@ -320,7 +449,7 @@ function createRacerEntity(opts: {
   const vehicleDef = getVehicleDef(opts.vehicleId);
   const spawn = getStartSlotTransform(currentTrack, opts.slotIndex, opts.totalCount);
   const label = opts.type === "local" ? null : opts.name;
-  const visual = createRaceCarMesh(vehicleDef.id, opts.theme, label);
+  const visual = createRaceCarMesh(vehicleDef.id, opts.theme, label, opts.mods);
   scene.add(visual.root);
 
   const startTrackIdx = Math.floor(spawn.u * currentTrack.samples.length) % currentTrack.samples.length;
@@ -330,6 +459,7 @@ function createRacerEntity(opts: {
     name: opts.name,
     type: opts.type,
     vehicleDef,
+    mods: cloneCarMods(opts.mods),
     slotIndex: opts.slotIndex,
     theme: opts.theme,
     visual,
@@ -403,6 +533,14 @@ function syncRacerVisual(racer: Racer, animTime: number): void {
     spinMesh.rotation.x = -racer.wheelSpin;
   }
 
+  // 幻彩流光底盤燈動態變色
+  if (racer.visual.underglowMode === "rainbow" && racer.visual.underglowMats.length > 0) {
+    const hue = (animTime * 0.22 + racer.hoverPhase * 0.1) % 1;
+    for (const mat of racer.visual.underglowMats) {
+      mat.color.setHSL(hue, 0.95, 0.58);
+    }
+  }
+
   if (racer.isBraking) {
     racer.visual.taillightMat.color.setHex(0xff1e1e);
   } else if (racer.isDrifting) {
@@ -411,9 +549,10 @@ function syncRacerVisual(racer: Racer, animTime: number): void {
     racer.visual.taillightMat.color.setHex(0x991b1b);
   }
 
+  const showroomRevActive = raceState === "menu" && racer.type === "local" && showroomRevTimer > 0;
   const nitroActive = racer.isNitro || racer.netTargetNitro;
-  const miniBoostActive = racer.boostTimer > 0 || racer.netTargetBoostTier > 0;
-  const tier = racer.boostTimer > 0 ? racer.boostTier : racer.netTargetBoostTier;
+  const miniBoostActive = racer.boostTimer > 0 || racer.netTargetBoostTier > 0 || showroomRevActive;
+  const tier = showroomRevActive ? 2 : racer.boostTimer > 0 ? racer.boostTier : racer.netTargetBoostTier;
 
   if (nitroActive) {
     racer.visual.boostFlameMat.color.setHex(0xc084fc);
@@ -446,6 +585,11 @@ function syncRacerVisual(racer: Racer, animTime: number): void {
 // ============================================================================
 // 展示間英雄賽車預覽（讓右側視野成為專屬 3D 展示台）
 // ============================================================================
+function getTotalModLevel(mods: CarModConfig): number {
+  const p = mods.perf;
+  return p.engine + p.drift + p.tires + p.nitro + p.weight;
+}
+
 function setupShowroomPreview(): void {
   if (!currentTrack || currentTrack.mapDef.id !== selectedMapId) {
     loadMap(selectedMapId);
@@ -457,6 +601,7 @@ function setupShowroomPreview(): void {
     type: "local",
     vehicleId: selectedVehicleId,
     theme: getPaintTheme(selectedPaintId),
+    mods: selectedMods,
     slotIndex: 0,
     totalCount: 1,
     aiSpeedScale: 1.0
@@ -468,14 +613,23 @@ function setupShowroomPreview(): void {
 
 function updateShowroomSpotlight(): void {
   const v = getVehicleDef(selectedVehicleId);
+  const eff = computeEffectiveStats(v, selectedMods);
+  const totalLv = getTotalModLevel(selectedMods);
+
   summaryCarNameEl.textContent = v.name;
+  summaryModBadgeEl.textContent = totalLv > 0 ? `已改裝 Lv.${totalLv} ›` : "改裝車庫 ›";
   spotlightEnEl.textContent = v.enName;
   spotlightZhEl.textContent = v.name;
-  spotlightTagEl.textContent = v.tag;
-  statSpeedEl.style.width = `${v.stats.speed}%`;
-  statAccelEl.style.width = `${v.stats.accel}%`;
-  statHandlingEl.style.width = `${v.stats.handling}%`;
-  statDriftEl.style.width = `${v.stats.drift}%`;
+  spotlightTagEl.textContent = totalLv > 0 ? `改裝 Lv.${totalLv} / 15` : v.tag;
+
+  statSpeedEl.style.width = `${eff.speed}%`;
+  statAccelEl.style.width = `${eff.accel}%`;
+  statHandlingEl.style.width = `${eff.handling}%`;
+  statDriftEl.style.width = `${eff.drift}%`;
+  statSpeedValEl.textContent = String(eff.speed);
+  statAccelValEl.textContent = String(eff.accel);
+  statHandlingValEl.textContent = String(eff.handling);
+  statDriftValEl.textContent = String(eff.drift);
 }
 
 // ============================================================================
@@ -647,6 +801,8 @@ function applyRemoteFinish(id: string, finishTime: number): void {
 // 比賽啟動與歸零重置
 // ============================================================================
 function startSinglePlayerRace(): void {
+  sound.unlock();
+  sound.playUiClick();
   mp.leave();
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
@@ -676,6 +832,7 @@ function startSinglePlayerRace(): void {
         type: "local",
         vehicleId: selectedVehicleId,
         theme: getPaintTheme(selectedPaintId),
+        mods: selectedMods,
         slotIndex: slot,
         totalCount,
         aiSpeedScale: 1.0
@@ -686,12 +843,14 @@ function startSinglePlayerRace(): void {
       const spread = aiCount > 1 ? ((aiCount - 1 - aiCreated) / (aiCount - 1) - 0.5) * 0.14 : 0;
       const aiRatio = clamp(diffPreset.aiRatio + spread, 0.58, 1.04);
       const aiVehicle = VEHICLE_DEFS[(aiCreated + 1) % VEHICLE_DEFS.length].id;
+      const aiTheme = AI_PAINTS[aiCreated % AI_PAINTS.length];
       const bot = createRacerEntity({
         id: `ai-${aiCreated + 1}`,
         name: AI_CALLSIGNS[aiCreated % AI_CALLSIGNS.length],
         type: "ai",
         vehicleId: aiVehicle,
-        theme: AI_PAINTS[aiCreated % AI_PAINTS.length],
+        theme: aiTheme,
+        mods: createAiVisualMods(aiCreated, aiTheme.css),
         slotIndex: slot,
         totalCount,
         aiSpeedScale: aiRatio
@@ -705,6 +864,7 @@ function startSinglePlayerRace(): void {
 }
 
 function startMultiplayerRace(roster: MpPlayerInfo[], mapId: MapId, speedPreset: SpeedPresetId): void {
+  sound.unlock();
   gameMode = "mp";
   activeSpeedPreset = speedPreset;
   if (!currentTrack || currentTrack.mapDef.id !== mapId) {
@@ -721,6 +881,7 @@ function startMultiplayerRace(roster: MpPlayerInfo[], mapId: MapId, speedPreset:
       type: isMe ? "local" : "remote",
       vehicleId: p.vehicleId,
       theme: getPaintTheme(p.paintId),
+      mods: isMe ? selectedMods : sanitizeCarMods(p.mods),
       slotIndex: idx,
       totalCount: total,
       aiSpeedScale: 1.0
@@ -742,6 +903,7 @@ function beginCountdown(): void {
 
   raceState = "countdown";
   countdownTimer = 3.0;
+  lastCountdownStep = 4;
   goBannerTimer = 0;
   raceElapsedTime = 0;
   finishHoldTimer = 0;
@@ -765,6 +927,8 @@ function beginCountdown(): void {
 }
 
 function returnToMenu(): void {
+  sound.playUiClick();
+  sound.silenceContinuous();
   mp.leave();
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
@@ -808,7 +972,8 @@ function updateHud(): void {
   const kmh = Math.round(Math.abs(localRacer.speed) * DISPLAY_KMH_FACTOR);
   hudSpeedEl.textContent = String(kmh);
   const sPreset = SPEED_PRESETS[activeSpeedPreset];
-  const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult * localRacer.vehicleDef.speedMult;
+  const modSpeedMult = computeModMultipliers(localRacer.mods).speedMult;
+  const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult * localRacer.vehicleDef.speedMult * modSpeedMult;
   speedBarFillEl.style.width = `${clamp((Math.abs(localRacer.speed) / (refMax || 1)) * 100, 0, 100).toFixed(1)}%`;
 
   // 甩尾集氣條
@@ -870,9 +1035,14 @@ function updateHud(): void {
 
 function showResultScreen(): void {
   raceState = "finished";
+  sound.silenceContinuous();
   hudEl.style.display = "none";
   countdownOverlayEl.style.display = "none";
   resultScreenEl.style.display = "flex";
+  const sorted = getSortedRacers();
+  const winner = sorted[0];
+  const iWon = !!(localRacer && winner && winner.id === localRacer.id && localRacer.finished);
+  sound.playFinish(iWon);
   refreshResultTable();
 }
 
@@ -934,7 +1104,7 @@ function refreshResultTable(): void {
 }
 
 // ============================================================================
-// 主選單分頁與互動綁定
+// 主選單分頁、車庫自由改裝工坊與互動綁定
 // ============================================================================
 function switchMenuTab(tabName: string): void {
   document.querySelectorAll<HTMLButtonElement>(".nav-tab").forEach((b) => {
@@ -945,12 +1115,55 @@ function switchMenuTab(tabName: string): void {
   });
 }
 
+function switchGarageSubtab(subName: string): void {
+  document.querySelectorAll<HTMLButtonElement>(".subtab-btn").forEach((b) => {
+    b.classList.toggle("active", b.dataset.gsub === subName);
+  });
+  document.querySelectorAll<HTMLElement>(".gsub-pane").forEach((p) => {
+    p.classList.toggle("active", p.dataset.gpane === subName);
+  });
+}
+
 document.querySelectorAll<HTMLButtonElement>(".nav-tab").forEach((btn) => {
-  btn.addEventListener("click", () => switchMenuTab(btn.dataset.tab || "race"));
+  btn.addEventListener("click", () => {
+    sound.playUiClick();
+    switchMenuTab(btn.dataset.tab || "race");
+  });
 });
 
-chipGotoGarage.addEventListener("click", () => switchMenuTab("garage"));
-chipGotoTracks.addEventListener("click", () => switchMenuTab("tracks"));
+document.querySelectorAll<HTMLButtonElement>(".subtab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    sound.playUiClick();
+    switchGarageSubtab(btn.dataset.gsub || "base");
+  });
+});
+
+chipGotoGarage.addEventListener("click", () => {
+  sound.playUiClick();
+  switchMenuTab("garage");
+});
+chipGotoTracks.addEventListener("click", () => {
+  sound.playUiClick();
+  switchMenuTab("tracks");
+});
+
+function triggerShowroomRev(): void {
+  showroomRevTimer = 0.72;
+  sound.playGarageRev(selectedMods.visual.engineTone, selectedMods.perf.engine);
+}
+
+btnRevPreview.addEventListener("click", triggerShowroomRev);
+
+function applyGarageChange(revSound = false): void {
+  persistGarage();
+  setupShowroomPreview();
+  mp.updateMyLoadout(selectedVehicleId, selectedPaintId, selectedMods);
+  if (revSound) {
+    triggerShowroomRev();
+  } else {
+    sound.playUpgradeWrench();
+  }
+}
 
 function updateStartCtaSub(): void {
   const diffLabel = DIFFICULTY_PRESETS[selectedDifficulty].label;
@@ -975,8 +1188,7 @@ function renderVehiclePicker(): void {
     btn.addEventListener("click", () => {
       selectedVehicleId = btn.dataset.vehicle as VehicleId;
       renderVehiclePicker();
-      setupShowroomPreview();
-      mp.updateMyLoadout(selectedVehicleId, selectedPaintId);
+      applyGarageChange(false);
     });
   });
 }
@@ -995,8 +1207,184 @@ function renderPaintPicker(): void {
     btn.addEventListener("click", () => {
       selectedPaintId = btn.dataset.paint || "azure";
       renderPaintPicker();
-      setupShowroomPreview();
-      mp.updateMyLoadout(selectedVehicleId, selectedPaintId);
+      applyGarageChange(false);
+    });
+  });
+}
+
+function renderVisualModsPanel(): void {
+  const v = selectedMods.visual;
+
+  visualModsPanelEl.innerHTML = `
+    <div class="mod-group">
+      <div class="mod-group-title">尾翼樣式</div>
+      <div class="mod-pill-grid">
+        ${SPOILER_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.spoiler === o.id ? "selected" : ""}" data-spoiler="${o.id}">${o.label}</button>`
+        ).join("")}
+      </div>
+    </div>
+
+    <div class="mod-group">
+      <div class="mod-group-title">空力寬體套件</div>
+      <div class="mod-pill-grid">
+        ${BODYKIT_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.bodyKit === o.id ? "selected" : ""}" data-bodykit="${o.id}">${o.label}</button>`
+        ).join("")}
+      </div>
+    </div>
+
+    <div class="mod-group">
+      <div class="mod-group-title">懸吊姿態 ／ 外八傾角</div>
+      <div class="mod-pill-grid">
+        ${STANCE_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.stance === o.id ? "selected" : ""}" data-stance="${o.id}">${o.label}</button>`
+        ).join("")}
+      </div>
+    </div>
+
+    <div class="mod-group">
+      <div class="mod-group-title">輪框樣式與配色</div>
+      <div class="mod-pill-grid" style="margin-bottom:8px;">
+        ${RIM_STYLE_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.rimStyle === o.id ? "selected" : ""}" data-rimstyle="${o.id}">${o.label}</button>`
+        ).join("")}
+      </div>
+      <div class="mod-pill-grid">
+        ${RIM_COLOR_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.rimColor.toLowerCase() === o.id.toLowerCase() ? "selected" : ""}" data-rimcolor="${o.id}"><span class="mini-dot" style="background:${o.css};"></span>${o.label}</button>`
+        ).join("")}
+      </div>
+    </div>
+
+    <div class="mod-group">
+      <div class="mod-group-title">車底霓虹燈</div>
+      <div class="mod-pill-grid">
+        ${UNDERGLOW_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.underglow === o.id ? "selected" : ""}" data-underglow="${o.id}"><span class="mini-dot" style="background:${o.css};"></span>${o.label}</button>`
+        ).join("")}
+      </div>
+    </div>
+
+    <div class="mod-group">
+      <div class="mod-group-title">排氣尾管與引擎聲浪</div>
+      <div class="mod-pill-grid" style="margin-bottom:8px;">
+        ${EXHAUST_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.exhaust === o.id ? "selected" : ""}" data-exhaust="${o.id}">${o.label}</button>`
+        ).join("")}
+      </div>
+      <div class="mod-pill-grid">
+        ${ENGINE_TONE_OPTIONS.map(
+          (o) => `<button type="button" class="mod-pill ${v.engineTone === o.id ? "selected" : ""}" data-tone="${o.id}">🔊 ${o.label}</button>`
+        ).join("")}
+      </div>
+    </div>
+  `;
+
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-spoiler]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.spoiler = btn.dataset.spoiler as SpoilerId;
+      renderVisualModsPanel();
+      applyGarageChange(false);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-bodykit]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.bodyKit = btn.dataset.bodykit as BodyKitId;
+      renderVisualModsPanel();
+      applyGarageChange(false);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-stance]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.stance = btn.dataset.stance as StanceId;
+      renderVisualModsPanel();
+      applyGarageChange(false);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-rimstyle]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.rimStyle = btn.dataset.rimstyle as RimStyleId;
+      renderVisualModsPanel();
+      applyGarageChange(false);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-rimcolor]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.rimColor = btn.dataset.rimcolor || "#38bdf8";
+      renderVisualModsPanel();
+      applyGarageChange(false);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-underglow]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.underglow = btn.dataset.underglow as UnderglowId;
+      renderVisualModsPanel();
+      applyGarageChange(false);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-exhaust]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.exhaust = btn.dataset.exhaust as ExhaustId;
+      renderVisualModsPanel();
+      applyGarageChange(true);
+    });
+  });
+  visualModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-tone]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      selectedMods.visual.engineTone = btn.dataset.tone as EngineToneId;
+      renderVisualModsPanel();
+      applyGarageChange(true);
+    });
+  });
+}
+
+function renderPerfModsPanel(): void {
+  perfPresetsRowEl.innerHTML = MOD_PRESETS.map(
+    (pr) => `<button type="button" class="preset-btn" data-preset="${pr.id}">${pr.label}</button>`
+  ).join("");
+
+  perfPresetsRowEl.querySelectorAll<HTMLButtonElement>("[data-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const found = MOD_PRESETS.find((p) => p.id === btn.dataset.preset);
+      if (!found) return;
+      selectedMods = cloneCarMods(found.mods);
+      renderVisualModsPanel();
+      renderPerfModsPanel();
+      applyGarageChange(true);
+    });
+  });
+
+  perfModsPanelEl.innerHTML = PERF_UPGRADE_DEFS.map((def) => {
+    const curLv = selectedMods.perf[def.key];
+    return `
+      <div class="perf-card">
+        <div class="perf-head">
+          <span class="perf-name">${def.name}</span>
+          <span class="perf-lv-badge ${curLv >= 3 ? "max" : ""}">Lv.${curLv} · ${def.levels[curLv]}</span>
+        </div>
+        <div class="perf-desc">${def.desc}</div>
+        <div class="perf-levels">
+          ${def.levels
+            .map(
+              (lvLabel, lvIdx) => `
+              <button type="button" class="lv-btn ${curLv === lvIdx ? "selected" : ""}" data-pkey="${def.key}" data-plv="${lvIdx}">
+                Lv.${lvIdx}<br />${lvLabel}
+              </button>`
+            )
+            .join("")}
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  perfModsPanelEl.querySelectorAll<HTMLButtonElement>("[data-pkey]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.dataset.pkey as keyof CarPerformanceMods;
+      const lv = Number(btn.dataset.plv) || 0;
+      selectedMods.perf[key] = clamp(lv, 0, 3);
+      renderPerfModsPanel();
+      applyGarageChange(key === "engine");
     });
   });
 }
@@ -1018,6 +1406,7 @@ function renderMapPicker(): void {
 
   mapPickerEl.querySelectorAll<HTMLButtonElement>("[data-map]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      sound.playUiClick();
       selectedMapId = btn.dataset.map as MapId;
       renderMapPicker();
       loadMap(selectedMapId);
@@ -1028,6 +1417,7 @@ function renderMapPicker(): void {
 
 diffPillsEl.querySelectorAll<HTMLButtonElement>("[data-diff]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    sound.playUiClick();
     selectedDifficulty = btn.dataset.diff as DifficultyId;
     diffPillsEl.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("selected"));
     btn.classList.add("selected");
@@ -1037,6 +1427,7 @@ diffPillsEl.querySelectorAll<HTMLButtonElement>("[data-diff]").forEach((btn) => 
 
 speedPillsEl.querySelectorAll<HTMLButtonElement>("[data-speed]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    sound.playUiClick();
     selectedSpeedPreset = btn.dataset.speed as SpeedPresetId;
     speedPillsEl.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("selected"));
     btn.classList.add("selected");
@@ -1046,6 +1437,7 @@ speedPillsEl.querySelectorAll<HTMLButtonElement>("[data-speed]").forEach((btn) =
 
 aiCountPillsEl.querySelectorAll<HTMLButtonElement>("[data-count]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    sound.playUiClick();
     selectedAiCount = Number(btn.dataset.count) || 12;
     aiCountPillsEl.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("selected"));
     btn.classList.add("selected");
@@ -1056,19 +1448,22 @@ aiCountPillsEl.querySelectorAll<HTMLButtonElement>("[data-count]").forEach((btn)
 btnStartAi.addEventListener("click", startSinglePlayerRace);
 
 btnMpHost.addEventListener("click", () => {
+  sound.playUiClick();
   const myName = mpNameInput.value.trim() || "房主車手";
-  mp.createRoom(myName, selectedVehicleId, selectedPaintId);
+  mp.createRoom(myName, selectedVehicleId, selectedPaintId, selectedMods);
 });
 
 btnMpJoin.addEventListener("click", () => {
+  sound.playUiClick();
   const myName = mpNameInput.value.trim() || "挑戰車手";
   mpChoiceRowEl.style.display = "none";
   mpLobbyActionsEl.style.display = "flex";
   btnMpStart.style.display = "none";
-  mp.joinRoom(mpCodeInput.value, myName, selectedVehicleId, selectedPaintId);
+  mp.joinRoom(mpCodeInput.value, myName, selectedVehicleId, selectedPaintId, selectedMods);
 });
 
 btnMpCopy.addEventListener("click", () => {
+  sound.playUiClick();
   if (!mp.roomCode || !navigator.clipboard?.writeText) return;
   navigator.clipboard.writeText(mp.roomCode).then(() => {
     btnMpCopy.textContent = "已複製！";
@@ -1077,6 +1472,7 @@ btnMpCopy.addEventListener("click", () => {
 });
 
 btnMpCopyLink.addEventListener("click", () => {
+  sound.playUiClick();
   if (!mp.roomCode || !navigator.clipboard?.writeText) return;
   const inviteUrl = new URL(window.location.href);
   inviteUrl.searchParams.set("room", mp.roomCode);
@@ -1087,10 +1483,12 @@ btnMpCopyLink.addEventListener("click", () => {
 });
 
 btnMpStart.addEventListener("click", () => {
+  sound.playUiClick();
   mp.hostStartRace(selectedMapId, selectedSpeedPreset);
 });
 
 btnMpLeave.addEventListener("click", () => {
+  sound.playUiClick();
   mp.leave();
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
@@ -1158,12 +1556,25 @@ function syncMultiplayerTick(dt: number): void {
   mp.tickSync(dt, mySnapshot, allStates);
 }
 
+const physicsSoundCallbacks: PhysicsSoundCallbacks = {
+  onWallHit: (strength) => sound.playWallHit(strength),
+  onMiniTurbo: (tier) => sound.playMiniTurbo(tier),
+  onNitroIgnite: () => sound.playNitroIgnite(),
+  onCheckpoint: () => sound.playCheckpoint(),
+  onLapComplete: (isFinalLap) => {
+    sound.playLapComplete(isFinalLap);
+    if (isFinalLap) showTempBanner("最後一圈！全力衝刺！", 2.6);
+  }
+};
+
 // ============================================================================
 // 啟動初始化與主迴圈
 // ============================================================================
 loadMap(selectedMapId);
 renderVehiclePicker();
 renderPaintPicker();
+renderVisualModsPanel();
+renderPerfModsPanel();
 renderMapPicker();
 updateStartCtaSub();
 setupShowroomPreview();
@@ -1188,33 +1599,68 @@ function animate(now: number): void {
   effects.update(dt);
 
   if (raceState === "menu") {
-    // 展示間低角度英雄環繞運鏡：把車身偏置在畫面右側 62% 處，完全不被左側選單遮住！
-    menuOrbitAngle += dt * 0.28;
+    if (showroomRevTimer > 0) {
+      showroomRevTimer = Math.max(0, showroomRevTimer - dt);
+    }
+    if (menuDragPauseTimer > 0) {
+      menuDragPauseTimer = Math.max(0, menuDragPauseTimer - dt);
+    } else if (!isDraggingOrbit) {
+      menuOrbitAngle += dt * 0.28;
+    }
+
     if (localRacer) {
       const dist = 10.6;
       const cx = localRacer.x + Math.sin(menuOrbitAngle) * dist;
       const cz = localRacer.z + Math.cos(menuOrbitAngle) * dist;
       camera.position.set(cx, 3.6 + Math.sin(menuOrbitAngle * 1.3) * 0.35, cz);
 
-      // 視線落點稍微往畫面左側偏移，讓 3D 賽車自然落在右側寬闊展示區！
       const camRight = new THREE.Vector3(Math.cos(menuOrbitAngle), 0, -Math.sin(menuOrbitAngle));
       const lookTarget = new THREE.Vector3(localRacer.x, 1.05, localRacer.z).addScaledVector(camRight, -2.2);
       camera.lookAt(lookTarget);
 
-      // 展示間輕微轉動前輪與緩慢轉輪展現立體細節
       localRacer.frontWheelAngle = Math.sin(totalAnimTime * 0.8) * 0.16;
-      localRacer.wheelSpin += dt * 0.8;
+      localRacer.wheelSpin += dt * (showroomRevTimer > 0 ? 5.5 : 0.8);
+      localRacer.pitch = showroomRevTimer > 0 ? 0.055 * Math.sin(showroomRevTimer * 18) : 0;
       syncRacerVisual(localRacer, totalAnimTime);
     }
   } else if (raceState === "countdown") {
     countdownTimer -= dt;
-    if (countdownTimer > 2.0) countdownTextEl.textContent = "3";
-    else if (countdownTimer > 1.0) countdownTextEl.textContent = "2";
-    else if (countdownTimer > 0.0) countdownTextEl.textContent = "1";
-    else {
+    let stepNow = 0;
+    if (countdownTimer > 2.0) {
+      countdownTextEl.textContent = "3";
+      stepNow = 3;
+    } else if (countdownTimer > 1.0) {
+      countdownTextEl.textContent = "2";
+      stepNow = 2;
+    } else if (countdownTimer > 0.0) {
+      countdownTextEl.textContent = "1";
+      stepNow = 1;
+    } else {
       raceState = "racing";
       countdownTextEl.textContent = "出發！";
       goBannerTimer = 0.75;
+      stepNow = 0;
+    }
+
+    if (stepNow !== lastCountdownStep) {
+      lastCountdownStep = stepNow;
+      sound.playCountdownBeep(stepNow === 0);
+    }
+
+    if (localRacer) {
+      sound.updateContinuous({
+        active: true,
+        speedRatio: 0,
+        throttle: keys.up,
+        braking: false,
+        isDrifting: false,
+        slipRad: 0,
+        isNitro: false,
+        isBoost: false,
+        tone: localRacer.mods.visual.engineTone,
+        engineLevel: localRacer.mods.perf.engine,
+        countdownRev: true
+      });
     }
 
     for (const r of racers) syncRacerVisual(r, totalAnimTime);
@@ -1232,7 +1678,8 @@ function animate(now: number): void {
       effects,
       speedPreset: activeSpeedPreset,
       raceElapsedTime,
-      localRacer
+      localRacer,
+      sound: physicsSoundCallbacks
     };
 
     const steerInput = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
@@ -1250,6 +1697,23 @@ function animate(now: number): void {
         }
         finishHoldTimer = 0.55;
       }
+
+      const sPreset = SPEED_PRESETS[activeSpeedPreset];
+      const modMult = computeModMultipliers(localRacer.mods);
+      const refMax = GAME_CONFIG.maxSpeed * sPreset.speedMult * localRacer.vehicleDef.speedMult * modMult.speedMult;
+      sound.updateContinuous({
+        active: true,
+        speedRatio: Math.abs(localRacer.speed) / (refMax || 1),
+        throttle: keys.up,
+        braking: localRacer.isBraking,
+        isDrifting: localRacer.isDrifting,
+        slipRad: localRacer.slipAngle,
+        isNitro: localRacer.isNitro,
+        isBoost: localRacer.boostTimer > 0,
+        tone: localRacer.mods.visual.engineTone,
+        engineLevel: localRacer.mods.perf.engine,
+        countdownRev: false
+      });
     }
 
     if (gameMode === "ai") {
@@ -1278,7 +1742,7 @@ function animate(now: number): void {
       syncMultiplayerTick(dt);
     }
 
-    resolveSoftCollisions(racers);
+    resolveSoftCollisions(racers, () => sound.playCarBump());
     for (const r of racers) syncRacerVisual(r, totalAnimTime);
     updateFollowCamera(dt, localRacer ? localRacer.smoothSteer : 0);
     updateHud();

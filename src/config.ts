@@ -51,10 +51,13 @@ export const GAME_CONFIG = {
   nitroBurnRate: 28,
   nitroDriftChargeRate: 26,
 
-  // --- 煞車、滑行與預設電腦數 ---
+  // --- 煞車、滑行、音效與預設電腦數 ---
   brakeForce: 60,
   coastDrag: 0.92,
-  defaultAiCount: 12
+  defaultAiCount: 12,
+
+  // --- 音效預設音量（0.0 ～ 1.0，預設 0.65，可在畫面右上角隨時靜音或調整） ---
+  defaultMasterVolume: 0.65
 };
 
 // 大型多彎賽道幾何與實體圍欄常數

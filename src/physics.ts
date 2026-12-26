@@ -9,6 +9,7 @@ import {
 } from "./config";
 import { SPEED_PRESETS } from "./data";
 import type { EffectsManager } from "./effects";
+import { computeModMultipliers } from "./mods";
 import type { Racer, RacerInput, SpeedPresetId, TrackData, TrackSample } from "./types";
 import { clamp, normalizeAngle } from "./utils";
 
@@ -22,6 +23,14 @@ export interface NearestTrackInfo {
   dist: number;
   tx: number;
   tz: number;
+}
+
+export interface PhysicsSoundCallbacks {
+  onWallHit?: (strength: number) => void;
+  onMiniTurbo?: (tier: number) => void;
+  onNitroIgnite?: () => void;
+  onCheckpoint?: () => void;
+  onLapComplete?: (isFinalLap: boolean) => void;
 }
 
 export function findNearestTrackInfo(
@@ -106,7 +115,8 @@ export function updateCheckpointProgress(
   track: TrackData,
   racer: Racer,
   raceTime: number,
-  dt: number
+  dt: number,
+  soundCb?: PhysicsSoundCallbacks
 ): boolean {
   const prevX = racer.lastCheckedX;
   const prevZ = racer.lastCheckedZ;
@@ -144,10 +154,12 @@ export function updateCheckpointProgress(
           racer.nextCheckpoint = 1;
           racer.completedCheckpoints = (racer.lap - 1) * NUM_CHECKPOINTS;
           racer.nitro = Math.min(100, racer.nitro + 25);
+          soundCb?.onLapComplete?.(racer.lap === GAME_CONFIG.totalLaps);
         }
       } else {
         racer.completedCheckpoints = (racer.lap - 1) * NUM_CHECKPOINTS + racer.nextCheckpoint;
         racer.nextCheckpoint = (racer.nextCheckpoint + 1) % NUM_CHECKPOINTS;
+        soundCb?.onCheckpoint?.();
       }
     }
   }
@@ -170,6 +182,7 @@ export interface PhysicsContext {
   speedPreset: SpeedPresetId;
   raceElapsedTime: number;
   localRacer: Racer | null;
+  sound?: PhysicsSoundCallbacks;
 }
 
 // ============================================================================
@@ -197,13 +210,17 @@ export function stepRacerPhysics(
   }
 
   const vDef = racer.vehicleDef;
+  const modMult = computeModMultipliers(racer.mods);
   const sPreset = SPEED_PRESETS[ctx.speedPreset] ?? SPEED_PRESETS.standard;
+  const isLocal = racer.type === "local";
+  const soundCb = isLocal ? ctx.sound : undefined;
 
-  const baseMax = GAME_CONFIG.maxSpeed * sPreset.speedMult * vDef.speedMult * speedScale;
-  const baseAccel = GAME_CONFIG.acceleration * sPreset.accelMult * vDef.accelMult;
-  const baseTurn = GAME_CONFIG.turnSpeed * vDef.turnMult;
-  const curbRatio = clamp(GAME_CONFIG.curbSpeedRatio + vDef.curbBonus, 0.65, 0.98);
-  const maxDriftRad = (GAME_CONFIG.maxDriftAngleDeg * Math.PI) / 180;
+  const baseMax = GAME_CONFIG.maxSpeed * sPreset.speedMult * vDef.speedMult * modMult.speedMult * speedScale;
+  const baseAccel = GAME_CONFIG.acceleration * sPreset.accelMult * vDef.accelMult * modMult.accelMult;
+  const baseTurn = GAME_CONFIG.turnSpeed * vDef.turnMult * modMult.turnMult;
+  const brakeForce = GAME_CONFIG.brakeForce * modMult.brakeMult;
+  const curbRatio = clamp(GAME_CONFIG.curbSpeedRatio + vDef.curbBonus + modMult.curbBonus, 0.65, 0.98);
+  const maxDriftRad = ((GAME_CONFIG.maxDriftAngleDeg + modMult.maxDriftAngleBonusDeg) * Math.PI) / 180;
 
   // 1. 分解目前車頭朝向（Heading）與既有速度向量（Velocity）
   let fwdX = -Math.sin(racer.yaw);
@@ -223,30 +240,34 @@ export function stepRacerPhysics(
   const miniTurboMult =
     racer.boostTimer > 0
       ? racer.boostTier >= 2
-        ? GAME_CONFIG.driftBoostTier2
-        : GAME_CONFIG.driftBoostTier1
+        ? GAME_CONFIG.driftBoostTier2 + modMult.miniTurboBonus
+        : GAME_CONFIG.driftBoostTier1 + modMult.miniTurboBonus
       : 1.0;
 
+  const wasNitro = racer.isNitro;
   const minNitroStart = racer.isNitro ? 0.5 : 5.0;
   racer.isNitro = !!(input.nitro && racer.nitro > minNitroStart && vFwd > 4 && !input.brake);
+  if (racer.isNitro && !wasNitro) {
+    soundCb?.onNitroIgnite?.();
+  }
 
   if (racer.isNitro) {
-    racer.nitro = Math.max(0, racer.nitro - GAME_CONFIG.nitroBurnRate * dt);
+    racer.nitro = Math.max(0, racer.nitro - GAME_CONFIG.nitroBurnRate * modMult.nitroBurnScale * dt);
     if (racer.nitro <= 0.1) {
       racer.nitro = 0;
       racer.isNitro = false;
     }
   } else {
     if (racer.isDrifting && Math.abs(racer.slipAngle) > 0.14 && totalSpeed > baseMax * 0.25) {
-      racer.nitro = Math.min(100, racer.nitro + GAME_CONFIG.nitroDriftChargeRate * dt);
+      racer.nitro = Math.min(100, racer.nitro + GAME_CONFIG.nitroDriftChargeRate * modMult.nitroChargeMult * dt);
     } else if (!racer.onCurb && vFwd > baseMax * 0.35) {
-      racer.nitro = Math.min(100, racer.nitro + 4.5 * dt);
+      racer.nitro = Math.min(100, racer.nitro + 4.5 * modMult.nitroChargeMult * dt);
     }
   }
 
-  const nitroMult = racer.isNitro ? GAME_CONFIG.nitroSpeedMult : 1.0;
+  const nitroMult = racer.isNitro ? GAME_CONFIG.nitroSpeedMult + modMult.nitroSpeedBonus : 1.0;
   const combinedBoostMult = Math.min(
-    1.46,
+    1.54,
     Math.max(miniTurboMult, nitroMult) + (racer.isNitro && racer.boostTimer > 0 ? 0.07 : 0)
   );
 
@@ -276,18 +297,20 @@ export function stepRacerPhysics(
       }
       // 只要有明顯側滑角就持續累積集氣（連甩越久集氣越滿！）
       const slideFactor = clamp(Math.abs(racer.slipAngle) / 0.36, 0.45, 1.35);
-      racer.driftCharge += dt * vDef.driftChargeMult * slideFactor;
+      racer.driftCharge += dt * vDef.driftChargeMult * modMult.driftChargeMult * slideFactor;
     }
   } else if (racer.isDrifting) {
     // 放開甩尾鍵 → 0.28 秒平滑恢復側向抓地力＋觸發出彎小加速
     if (racer.driftCharge >= DRIFT_TIER2_TIME) {
       racer.boostTier = 2;
       racer.boostTimer = 1.35;
-      vFwd = Math.max(vFwd, baseMax * 1.10);
+      vFwd = Math.max(vFwd, baseMax * (1.10 + modMult.miniTurboBonus));
+      soundCb?.onMiniTurbo?.(2);
     } else if (racer.driftCharge >= DRIFT_TIER1_TIME) {
       racer.boostTier = 1;
       racer.boostTimer = 0.85;
-      vFwd = Math.max(vFwd, baseMax * 1.05);
+      vFwd = Math.max(vFwd, baseMax * (1.05 + modMult.miniTurboBonus));
+      soundCb?.onMiniTurbo?.(1);
     }
     racer.isDrifting = false;
     racer.driftDir = 0;
@@ -306,9 +329,9 @@ export function stepRacerPhysics(
 
   if (racer.isDrifting) {
     // 玩家左右自由轉向（想切彎就按彎內，想換邊連甩直接按反方向，超絲滑！）
-    let yawRate = racer.smoothSteer * baseTurn * GAME_CONFIG.driftTurnBoost;
+    let yawRate = racer.smoothSteer * baseTurn * GAME_CONFIG.driftTurnBoost * modMult.driftTurnBonus;
 
-    // 陀螺儀穩定力道：當側滑角接近上限時自動提供柔順阻尼，穩穩停在 30°～38° 帥氣橫移角不打轉！
+    // 陀螺儀穩定力道：當側滑角接近上限時自動提供柔順阻尼，穩穩停在帥氣橫移角不打轉！
     if (totalSpeed > 4 && vFwd > 0) {
       const currentVelYaw = Math.atan2(-racer.vx, -racer.vz);
       const curSlip = normalizeAngle(racer.yaw - currentVelYaw);
@@ -325,7 +348,7 @@ export function stepRacerPhysics(
     );
   }
 
-  // 6. 硬性保護上限：確保車頭與移動方向夾角絕不超過 maxDriftAngleDeg（38°），永遠不會 Spin！
+  // 6. 硬性保護上限：確保車頭與移動方向夾角絕不超過最大甩尾角，永遠不會 Spin！
   if (totalSpeed > 3.5 && vFwd > 0) {
     const currentVelYaw = Math.atan2(-racer.vx, -racer.vz);
     const rawSlip = normalizeAngle(racer.yaw - currentVelYaw);
@@ -345,7 +368,7 @@ export function stepRacerPhysics(
 
   // 7. 動態側向摩擦力（Lateral Grip）
   const normalGrip = GAME_CONFIG.normalLateralGrip;
-  const driftGrip = normalGrip * GAME_CONFIG.driftLateralGripRatio;
+  const driftGrip = normalGrip * GAME_CONFIG.driftLateralGripRatio * modMult.driftGripScale;
   let currentLateralGrip = normalGrip;
 
   if (racer.isDrifting) {
@@ -369,21 +392,21 @@ export function stepRacerPhysics(
   const effectiveMax = (racer.onCurb ? baseMax * curbRatio : baseMax) * combinedBoostMult;
   const effectiveReverseMax = baseMax * 0.34;
   const accelBoostMult = racer.isNitro
-    ? GAME_CONFIG.nitroAccelMult
+    ? GAME_CONFIG.nitroAccelMult + modMult.nitroSpeedBonus * 2
     : racer.boostTimer > 0
-      ? 1.75
+      ? 1.75 + modMult.miniTurboBonus * 2
       : 1.0;
 
   if ((input.throttle || racer.isNitro) && !input.brake) {
     if (vFwd < 0) {
-      vFwd = Math.min(0, vFwd + GAME_CONFIG.brakeForce * dt);
+      vFwd = Math.min(0, vFwd + brakeForce * dt);
     } else if (vFwd < effectiveMax) {
       const headroom = clamp(1 - (vFwd / (effectiveMax * 1.32)) * 0.26, 0.52, 1);
       vFwd = Math.min(effectiveMax, vFwd + baseAccel * accelBoostMult * headroom * dt);
     }
   } else if (input.brake && !input.throttle) {
     if (vFwd > 0.6) {
-      vFwd = Math.max(0, vFwd - GAME_CONFIG.brakeForce * dt);
+      vFwd = Math.max(0, vFwd - brakeForce * dt);
     } else {
       vFwd = Math.max(-effectiveReverseMax, vFwd - baseAccel * 0.72 * dt);
     }
@@ -412,7 +435,7 @@ export function stepRacerPhysics(
   racer.x += racer.vx * dt;
   racer.z += racer.vz * dt;
 
-  // 10. 跑道邊界實體圍欄碰撞（不穿牆、不卡車、刮牆火花！）
+  // 10. 跑道邊界實體圍欄碰撞（不穿牆、不卡車、刮牆火花與音效！）
   const postInfo = findNearestTrackInfo(ctx.track, racer.x, racer.z, racer.lastTrackIdx);
   racer.lastTrackIdx = postInfo.idx;
   racer.onCurb = postInfo.dist > TRACK_HALF_WIDTH - 0.6;
@@ -437,6 +460,9 @@ export function stepRacerPhysics(
         if (dCam < 115) {
           ctx.effects.spawnWallSparks(racer.x + nx * 1.1, racer.z + nz * 1.1);
           racer.wallHitCooldown = 0.16;
+          if (isLocal) {
+            soundCb?.onWallHit?.(clamp(outwardSpeed / 30, 0.3, 1.0));
+          }
         }
       }
     }
@@ -563,12 +589,12 @@ export function stepRacerPhysics(
   }
 
   // 14. 檢查點與圈數更新
-  const justFinished = updateCheckpointProgress(ctx.track, racer, ctx.raceElapsedTime, dt);
+  const justFinished = updateCheckpointProgress(ctx.track, racer, ctx.raceElapsedTime, dt, soundCb);
   racer.progressScore = computeRacerProgressScore(ctx.track, racer);
   return justFinished;
 }
 
-export function resolveSoftCollisions(racers: Racer[]): void {
+export function resolveSoftCollisions(racers: Racer[], onLocalBump?: () => void): void {
   const minDist = 3.7;
   for (let i = 0; i < racers.length; i++) {
     for (let j = i + 1; j < racers.length; j++) {
@@ -588,6 +614,9 @@ export function resolveSoftCollisions(racers: Racer[]): void {
         if (b.type !== "remote") {
           b.x += nx * push;
           b.z += nz * push;
+        }
+        if ((a.type === "local" || b.type === "local") && minDist - dist > 0.18) {
+          onLocalBump?.();
         }
       }
     }

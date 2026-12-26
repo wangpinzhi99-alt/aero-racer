@@ -18,7 +18,9 @@ export const PLAYER_PAINTS: PaintTheme[] = [
   { id: "solar",   name: "日冕橘", body: 0x1e293b, accent: 0xea580c, glow: 0xfb923c, css: "#fb923c" },
   { id: "emerald", name: "極光綠", body: 0xf1f5f9, accent: 0x059669, glow: 0x34d399, css: "#34d399" },
   { id: "violet",  name: "星雲紫", body: 0x1e293b, accent: 0x9333ea, glow: 0xc084fc, css: "#c084fc" },
-  { id: "gold",    name: "冠軍金", body: 0x0f172a, accent: 0xd97706, glow: 0xfbbf24, css: "#fbbf24" }
+  { id: "gold",    name: "冠軍金", body: 0x0f172a, accent: 0xd97706, glow: 0xfbbf24, css: "#fbbf24" },
+  { id: "stealth", name: "暗夜黑", body: 0x0f172a, accent: 0x334155, glow: 0xf43f5e, css: "#475569" },
+  { id: "pearl",   name: "珍珠白", body: 0xffffff, accent: 0xe2e8f0, glow: 0x38bdf8, css: "#f8fafc" }
 ];
 
 export const AI_PAINTS: PaintTheme[] = [

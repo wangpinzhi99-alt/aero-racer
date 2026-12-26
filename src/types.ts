@@ -86,6 +86,38 @@ export interface TrackData {
   worldGroup: THREE.Group;
 }
 
+export type SpoilerId = "stock" | "gt" | "ducktail" | "none";
+export type BodyKitId = "stock" | "street" | "widebody";
+export type RimStyleId = "aero" | "five" | "mesh";
+export type UnderglowId = "none" | "cyan" | "gold" | "crimson" | "violet" | "emerald" | "rainbow";
+export type StanceId = "standard" | "lowered" | "drift";
+export type ExhaustId = "dual" | "quad" | "center";
+export type EngineToneId = "sport" | "v8" | "f1";
+
+export interface CarPerformanceMods {
+  engine: number; // 0..3
+  drift: number;  // 0..3
+  tires: number;  // 0..3
+  nitro: number;  // 0..3
+  weight: number; // 0..3
+}
+
+export interface CarVisualMods {
+  spoiler: SpoilerId;
+  bodyKit: BodyKitId;
+  rimStyle: RimStyleId;
+  rimColor: string; // hex css e.g. "#38bdf8"
+  underglow: UnderglowId;
+  stance: StanceId;
+  exhaust: ExhaustId;
+  engineTone: EngineToneId;
+}
+
+export interface CarModConfig {
+  visual: CarVisualMods;
+  perf: CarPerformanceMods;
+}
+
 export interface RaceCarVisual {
   root: THREE.Group;
   bodyGroup: THREE.Group;
@@ -94,6 +126,8 @@ export interface RaceCarVisual {
   taillightMat: THREE.MeshBasicMaterial;
   boostFlameMat: THREE.MeshBasicMaterial;
   boostFlames: THREE.Mesh[];
+  underglowMats: THREE.MeshBasicMaterial[];
+  underglowMode: UnderglowId;
   rearTrackHalfWidth: number;
   rearAxleZ: number;
   labelSprite: THREE.Sprite | null;
@@ -112,6 +146,7 @@ export interface Racer {
   name: string;
   type: RacerType;
   vehicleDef: VehicleDef;
+  mods: CarModConfig;
   slotIndex: number;
   theme: PaintTheme;
   visual: RaceCarVisual;
@@ -178,6 +213,7 @@ export interface MpPlayerInfo {
   name: string;
   vehicleId: VehicleId;
   paintId: string;
+  mods?: CarModConfig;
 }
 
 export interface MpRacerSnapshot {

@@ -88,10 +88,10 @@
       </nav>
 
       <div class="topbar-right">
-        <div id="gamepad-pill" class="gamepad-pill" title="插上或藍牙配對 Xbox / PS / Switch 手把後按任意鍵即可自動偵測">
+        <button id="gamepad-pill" class="gamepad-pill" type="button" title="點擊開啟手把連接、測試與自訂按鍵設定">
           <span class="gp-icon">🎮</span>
-          <span id="gamepad-pill-text">支援手把</span>
-        </div>
+          <span id="gamepad-pill-text">連接手把</span>
+        </button>
         <div class="audio-pill" title="調整遊戲音效音量或按 M 靜音">
           <button id="btn-audio-mute" class="audio-icon-btn" type="button" aria-label="切換靜音">🔊</button>
           <input id="audio-volume-slider" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="主音量" />
@@ -278,6 +278,9 @@
           • 支援 Xbox / PlayStation DualSense / Switch Pro 等標準藍牙或 USB 手把（插上後按任意鍵自動連線）。<br />
           • 依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝；所有改裝會自動存檔。
         </p>
+        <button id="btn-open-gp-modal" class="action-btn primary gp-open-inline-btn" type="button">
+          🎮 開啟手把連接測試 ／ 自訂按鍵設定
+        </button>
       </section>
     </aside>
 
@@ -329,6 +332,82 @@
       </div>
       <div id="result-mp-wait" class="mp-wait-note" style="display: none;">
         等待房主按下「再玩一次」，或按「回到主選單」離開房間。
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== 手把連接、測試與自訂按鍵視窗 ===================== -->
+  <div id="gamepad-modal" class="result-overlay" style="display: none;">
+    <div class="gp-modal-card">
+      <div class="gp-modal-head">
+        <div>
+          <div class="pane-kicker">CONTROLLER CONNECT &amp; REMAP</div>
+          <h2 class="pane-title" style="margin-bottom: 0;">🎮 遊戲手把連接與設定</h2>
+        </div>
+        <button id="btn-gp-close" class="gp-close-btn" type="button">關閉 ✕</button>
+      </div>
+
+      <div id="gp-status-banner" class="gp-status-banner">
+        尚未偵測到手把：請先用 USB 或藍牙將手把連上電腦／手機，接著<strong>按一下手把上的任意鍵</strong>喚醒瀏覽器偵測！
+      </div>
+
+      <div id="gp-device-list" class="gp-device-list"></div>
+
+      <div class="gp-tool-row">
+        <button id="btn-gp-rescan" class="mini-btn primary" type="button">🔄 重新掃描手把</button>
+        <button id="btn-gp-rumble-test" class="mini-btn" type="button">📳 測試手把震動</button>
+      </div>
+
+      <div class="gp-section">
+        <div class="gp-section-title">即時訊號測試（推搖桿或按板機即可看到數值跳動）</div>
+        <div class="gp-meter-grid">
+          <div class="gp-meter-row">
+            <span>左右轉向</span>
+            <div class="gp-bar-bg"><div id="gp-meter-steer" class="gp-steer-dot"></div></div>
+            <span id="gp-meter-steer-txt">0%</span>
+          </div>
+          <div class="gp-meter-row">
+            <span>油門力道</span>
+            <div class="gp-bar-bg"><div id="gp-meter-throttle" class="gp-bar-fill"></div></div>
+            <span id="gp-meter-throttle-txt">0%</span>
+          </div>
+          <div class="gp-meter-row">
+            <span>煞車力道</span>
+            <div class="gp-bar-bg"><div id="gp-meter-brake" class="gp-bar-fill brake"></div></div>
+            <span id="gp-meter-brake-txt">0%</span>
+          </div>
+        </div>
+        <div class="gp-live-flags">
+          <span id="gp-flag-drift" class="gp-flag">甩尾鍵</span>
+          <span id="gp-flag-nitro" class="gp-flag">氮氣鍵</span>
+          <span id="gp-raw-readout" class="gp-raw-readout">目前無按鍵輸入</span>
+        </div>
+      </div>
+
+      <div class="gp-section">
+        <div class="gp-section-title">按鍵配置（可套用預設，或點「改鍵」支援任意品牌／副廠手把）</div>
+        <div id="gp-preset-pills" class="seg-group">
+          <button class="seg-btn selected" type="button" data-gppreset="standard">Xbox / PS 標準</button>
+          <button class="seg-btn" type="button" data-gppreset="nintendo">Nintendo Switch</button>
+          <button class="seg-btn" type="button" data-gppreset="custom" disabled>自訂配置</button>
+        </div>
+        <div id="gp-bind-grid" class="gp-bind-grid"></div>
+      </div>
+
+      <div class="gp-section" style="margin-bottom: 0;">
+        <div class="gp-section-title">手感與震動微調</div>
+        <div class="gp-tune-grid">
+          <label class="gp-slider-field">
+            <span>搖桿防飄移死區：<strong id="gp-deadzone-val">13%</strong></span>
+            <input id="gp-deadzone-slider" type="range" min="4" max="35" value="13" />
+          </label>
+          <label class="gp-slider-field">
+            <span>轉向靈敏度：<strong id="gp-sens-val">100%</strong></span>
+            <input id="gp-sens-slider" type="range" min="60" max="160" value="100" />
+          </label>
+          <button id="btn-gp-toggle-rumble" class="seg-btn selected" type="button">手把震動：開啟</button>
+          <button id="btn-gp-invert-steer" class="seg-btn" type="button">轉向方向：標準</button>
+        </div>
       </div>
     </div>
   </div>

@@ -22,7 +22,13 @@ import {
   getVehicleDef
 } from "./data";
 import { EffectsManager } from "./effects";
-import { GamepadManager, type GamepadFrameState } from "./gamepad";
+import {
+  GamepadManager,
+  formatBindingLabel,
+  type GamepadActionKey,
+  type GamepadFrameState,
+  type GamepadPresetId
+} from "./gamepad";
 import { buildTrackSvgPreview, drawRaceMinimap } from "./minimap";
 import {
   BODYKIT_OPTIONS,
@@ -103,7 +109,7 @@ const countdownTextEl = byId<HTMLDivElement>("countdown-text");
 
 const menuShellEl = byId<HTMLDivElement>("menu-shell");
 const topbarMapNameEl = byId<HTMLSpanElement>("topbar-map-name");
-const gamepadPillEl = byId<HTMLDivElement>("gamepad-pill");
+const gamepadPillEl = byId<HTMLButtonElement>("gamepad-pill");
 const gamepadPillTextEl = byId<HTMLSpanElement>("gamepad-pill-text");
 const btnAudioMute = byId<HTMLButtonElement>("btn-audio-mute");
 const audioVolumeSlider = byId<HTMLInputElement>("audio-volume-slider");
@@ -1596,6 +1602,43 @@ function getCurrentMenuTabIndex(): number {
   return idx >= 0 ? idx : 0;
 }
 
+const gamepadPillBtn = byId<HTMLButtonElement>("gamepad-pill");
+const btnOpenGpModal = byId<HTMLButtonElement>("btn-open-gp-modal");
+const gamepadModalEl = byId<HTMLDivElement>("gamepad-modal");
+const btnGpClose = byId<HTMLButtonElement>("btn-gp-close");
+const gpStatusBannerEl = byId<HTMLDivElement>("gp-status-banner");
+const gpDeviceListEl = byId<HTMLDivElement>("gp-device-list");
+const btnGpRescan = byId<HTMLButtonElement>("btn-gp-rescan");
+const btnGpRumbleTest = byId<HTMLButtonElement>("btn-gp-rumble-test");
+const gpMeterSteerEl = byId<HTMLDivElement>("gp-meter-steer");
+const gpMeterSteerTxtEl = byId<HTMLSpanElement>("gp-meter-steer-txt");
+const gpMeterThrottleEl = byId<HTMLDivElement>("gp-meter-throttle");
+const gpMeterThrottleTxtEl = byId<HTMLSpanElement>("gp-meter-throttle-txt");
+const gpMeterBrakeEl = byId<HTMLDivElement>("gp-meter-brake");
+const gpMeterBrakeTxtEl = byId<HTMLSpanElement>("gp-meter-brake-txt");
+const gpFlagDriftEl = byId<HTMLSpanElement>("gp-flag-drift");
+const gpFlagNitroEl = byId<HTMLSpanElement>("gp-flag-nitro");
+const gpRawReadoutEl = byId<HTMLSpanElement>("gp-raw-readout");
+const gpPresetPillsEl = byId<HTMLDivElement>("gp-preset-pills");
+const gpBindGridEl = byId<HTMLDivElement>("gp-bind-grid");
+const gpDeadzoneSlider = byId<HTMLInputElement>("gp-deadzone-slider");
+const gpDeadzoneValEl = byId<HTMLElement>("gp-deadzone-val");
+const gpSensSlider = byId<HTMLInputElement>("gp-sens-slider");
+const gpSensValEl = byId<HTMLElement>("gp-sens-val");
+const btnGpToggleRumble = byId<HTMLButtonElement>("btn-gp-toggle-rumble");
+const btnGpInvertSteer = byId<HTMLButtonElement>("btn-gp-invert-steer");
+
+let gamepadModalOpen = false;
+let listeningAction: GamepadActionKey | null = null;
+let lastRenderedDeviceKey = "";
+
+const GP_ACTION_META: { key: GamepadActionKey; label: string }[] = [
+  { key: "throttle", label: "油門加速" },
+  { key: "brake", label: "煞車 / 倒車" },
+  { key: "drift", label: "街頭甩尾" },
+  { key: "nitro", label: "氮氣加速" }
+];
+
 const gamepad = new GamepadManager({
   onConnectionChange: (connected, label) => {
     if (connected) {
@@ -1607,17 +1650,240 @@ const gamepad = new GamepadManager({
       }
     } else {
       gamepadPillEl.classList.remove("connected");
-      gamepadPillTextEl.textContent = "支援手把";
+      gamepadPillTextEl.textContent = "連接手把";
       clearGamepadFocus();
       if (raceState !== "menu") {
         showTempBanner("🎮 手把已斷線，可改用鍵盤繼續駕駛", 2.8);
       }
     }
+    if (gamepadModalOpen) {
+      lastRenderedDeviceKey = "";
+      refreshGamepadModalLive();
+    }
   }
 });
 
+function renderGamepadSettingsUi(): void {
+  const s = gamepad.settings;
+  gpPresetPillsEl.querySelectorAll<HTMLButtonElement>("[data-gppreset]").forEach((btn) => {
+    btn.classList.toggle("selected", btn.dataset.gppreset === s.preset);
+  });
+
+  gpBindGridEl.innerHTML = GP_ACTION_META.map((item) => {
+    const isListening = listeningAction === item.key;
+    const valLabel = formatBindingLabel(s.bindings[item.key], s.preset);
+    return `
+      <div class="gp-bind-row">
+        <div>
+          <div class="gp-bind-name">${item.label}</div>
+          <div class="gp-bind-val">${escapeHtml(valLabel)}</div>
+        </div>
+        <button type="button" class="gp-bind-btn ${isListening ? "listening" : ""}" data-bind-action="${item.key}">
+          ${isListening ? "請按手把鍵..." : "改鍵"}
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  gpBindGridEl.querySelectorAll<HTMLButtonElement>("[data-bind-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const action = btn.dataset.bindAction as GamepadActionKey;
+      if (!gamepad.connected) {
+        sound.playUiClick();
+        gpStatusBannerEl.innerHTML =
+          "請先接上手把並<strong>按一下手把任意鍵</strong>讓瀏覽器偵測到，再點「改鍵」！";
+        return;
+      }
+      if (listeningAction === action) {
+        gamepad.cancelCaptureBinding();
+        listeningAction = null;
+        renderGamepadSettingsUi();
+        return;
+      }
+      sound.playUiClick();
+      listeningAction = action;
+      renderGamepadSettingsUi();
+      gamepad.startCaptureBinding(action).then((captured) => {
+        listeningAction = null;
+        if (captured) {
+          sound.playUpgradeWrench();
+          gamepad.rumble(0.25, 0.4, 120, 0, true);
+        }
+        renderGamepadSettingsUi();
+      });
+    });
+  });
+
+  const dzPct = Math.round(s.deadzone * 100);
+  gpDeadzoneSlider.value = String(dzPct);
+  gpDeadzoneValEl.textContent = `${dzPct}%`;
+
+  const sensPct = Math.round(s.sensitivity * 100);
+  gpSensSlider.value = String(sensPct);
+  gpSensValEl.textContent = `${sensPct}%`;
+
+  btnGpToggleRumble.textContent = s.rumbleEnabled ? "手把震動：開啟" : "手把震動：關閉";
+  btnGpToggleRumble.classList.toggle("selected", s.rumbleEnabled);
+
+  btnGpInvertSteer.textContent = s.invertSteer ? "轉向方向：反轉" : "轉向方向：標準";
+  btnGpInvertSteer.classList.toggle("selected", s.invertSteer);
+}
+
+function refreshGamepadModalLive(): void {
+  const diag = gamepad.getDiagnostics();
+
+  if (diag.connected) {
+    gpStatusBannerEl.classList.add("connected");
+    const modeTag = diag.mapping === "standard" ? "標準配置（即插即玩）" : "原始 HID 模式（可點下方「改鍵」自訂）";
+    const rumbleTag = diag.hasRumble ? "支援震動" : "無震動馬達";
+    gpStatusBannerEl.innerHTML =
+      `已連線：<strong>${escapeHtml(diag.activeLabel)}</strong>（槽位 #${(diag.activeIndex ?? 0) + 1} · ${modeTag} · ${rumbleTag}）`;
+  } else {
+    gpStatusBannerEl.classList.remove("connected");
+    gpStatusBannerEl.innerHTML =
+      "尚未偵測到手把：請先用 USB 或藍牙將手把連上電腦／手機，接著<strong>按一下手把上的任意鍵</strong>喚醒瀏覽器偵測！";
+  }
+
+  const deviceKey = diag.devices.map((d) => `${d.index}:${d.active ? 1 : 0}:${d.label}`).join("|");
+  if (deviceKey !== lastRenderedDeviceKey) {
+    lastRenderedDeviceKey = deviceKey;
+    if (diag.devices.length === 0) {
+      gpDeviceListEl.innerHTML = "";
+    } else {
+      gpDeviceListEl.innerHTML = diag.devices
+        .map(
+          (d) => `
+          <button type="button" class="gp-device-btn ${d.active ? "active" : ""}" data-gpdevice="${d.index}">
+            #${d.index + 1} ${escapeHtml(d.label)}${d.active ? " ✓ 使用中" : ""}
+          </button>`
+        )
+        .join("");
+      gpDeviceListEl.querySelectorAll<HTMLButtonElement>("[data-gpdevice]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          sound.playUiClick();
+          gamepad.selectGamepad(Number(btn.dataset.gpdevice));
+          lastRenderedDeviceKey = "";
+          refreshGamepadModalLive();
+        });
+      });
+    }
+  }
+
+  // 即時轉向／油門／煞車／按鍵顯示
+  // steer: +1 左轉 → 畫面往左（0%）、-1 右轉 → 畫面往右（100%）
+  const steerPctPos = clamp(50 - diag.steer * 46, 4, 96);
+  gpMeterSteerEl.style.left = `${steerPctPos.toFixed(1)}%`;
+  const steerDisplay = Math.round(-diag.steer * 100);
+  gpMeterSteerTxtEl.textContent = steerDisplay === 0 ? "0%" : steerDisplay > 0 ? `右 ${steerDisplay}%` : `左 ${Math.abs(steerDisplay)}%`;
+
+  const thPct = Math.round(diag.throttle * 100);
+  gpMeterThrottleEl.style.width = `${thPct}%`;
+  gpMeterThrottleTxtEl.textContent = `${thPct}%`;
+
+  const brPct = Math.round(diag.brake * 100);
+  gpMeterBrakeEl.style.width = `${brPct}%`;
+  gpMeterBrakeTxtEl.textContent = `${brPct}%`;
+
+  gpFlagDriftEl.classList.toggle("on", diag.drift);
+  gpFlagNitroEl.classList.toggle("on", diag.nitro);
+
+  if (!diag.connected) {
+    gpRawReadoutEl.textContent = "等待手把訊號...";
+  } else if (diag.pressedButtons.length > 0) {
+    gpRawReadoutEl.textContent = `偵測到按鍵：Btn ${diag.pressedButtons.join(", ")}`;
+  } else {
+    gpRawReadoutEl.textContent = `軸數：${diag.axes.length}（正常連線中）`;
+  }
+}
+
+function openGamepadModal(): void {
+  sound.unlock();
+  sound.playUiClick();
+  gamepad.rescan();
+  gamepadModalOpen = true;
+  lastRenderedDeviceKey = "";
+  gamepadModalEl.style.display = "flex";
+  renderGamepadSettingsUi();
+  refreshGamepadModalLive();
+}
+
+function closeGamepadModal(): void {
+  sound.playUiClick();
+  gamepad.cancelCaptureBinding();
+  listeningAction = null;
+  gamepadModalOpen = false;
+  gamepadModalEl.style.display = "none";
+}
+
+gamepadPillBtn.addEventListener("click", openGamepadModal);
+btnOpenGpModal.addEventListener("click", openGamepadModal);
+btnGpClose.addEventListener("click", closeGamepadModal);
+gamepadModalEl.addEventListener("click", (e) => {
+  if (e.target === gamepadModalEl) closeGamepadModal();
+});
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape" && gamepadModalOpen) closeGamepadModal();
+});
+
+btnGpRescan.addEventListener("click", () => {
+  sound.playUiClick();
+  gamepad.rescan();
+  lastRenderedDeviceKey = "";
+  refreshGamepadModalLive();
+});
+
+btnGpRumbleTest.addEventListener("click", () => {
+  sound.playUiClick();
+  if (!gamepad.connected) {
+    gpStatusBannerEl.innerHTML = "尚未偵測到手把，請先插上手把並按任意鍵喚醒！";
+    return;
+  }
+  gamepad.rumble(0.75, 0.9, 340, 0, true);
+});
+
+gpPresetPillsEl.querySelectorAll<HTMLButtonElement>("[data-gppreset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const preset = btn.dataset.gppreset as GamepadPresetId;
+    if (preset === "custom") return;
+    sound.playUiClick();
+    gamepad.cancelCaptureBinding();
+    listeningAction = null;
+    gamepad.applyPreset(preset);
+    renderGamepadSettingsUi();
+  });
+});
+
+gpDeadzoneSlider.addEventListener("input", () => {
+  gamepad.settings.deadzone = clamp(Number(gpDeadzoneSlider.value) / 100, 0.04, 0.35);
+  gamepad.saveSettings();
+  gpDeadzoneValEl.textContent = `${Math.round(gamepad.settings.deadzone * 100)}%`;
+});
+
+gpSensSlider.addEventListener("input", () => {
+  gamepad.settings.sensitivity = clamp(Number(gpSensSlider.value) / 100, 0.6, 1.6);
+  gamepad.saveSettings();
+  gpSensValEl.textContent = `${Math.round(gamepad.settings.sensitivity * 100)}%`;
+});
+
+btnGpToggleRumble.addEventListener("click", () => {
+  sound.playUiClick();
+  gamepad.settings.rumbleEnabled = !gamepad.settings.rumbleEnabled;
+  gamepad.saveSettings();
+  renderGamepadSettingsUi();
+  if (gamepad.settings.rumbleEnabled) {
+    gamepad.rumble(0.35, 0.5, 160, 0, true);
+  }
+});
+
+btnGpInvertSteer.addEventListener("click", () => {
+  sound.playUiClick();
+  gamepad.settings.invertSteer = !gamepad.settings.invertSteer;
+  gamepad.saveSettings();
+  renderGamepadSettingsUi();
+});
+
 function handleGamepadMenuInput(gp: GamepadFrameState): void {
-  if (!gp.connected) return;
+  if (!gp.connected || gamepadModalOpen) return;
 
   if (gp.tabPrev || gp.tabNext) {
     sound.unlock();
@@ -1708,6 +1974,7 @@ renderPaintPicker();
 renderVisualModsPanel();
 renderPerfModsPanel();
 renderMapPicker();
+renderGamepadSettingsUi();
 updateStartCtaSub();
 setupShowroomPreview();
 
@@ -1722,7 +1989,10 @@ function animate(now: number): void {
   totalAnimTime += dt;
 
   const gp = gamepad.poll(dt);
-  if (gp.mutePressed) {
+  if (gamepadModalOpen) {
+    refreshGamepadModalLive();
+  }
+  if (gp.mutePressed && !gamepadModalOpen) {
     handleToggleMute();
   }
 

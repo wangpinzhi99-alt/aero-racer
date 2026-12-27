@@ -2,6 +2,9 @@ import Peer, { type DataConnection } from "peerjs";
 import { sanitizeCarMods } from "./mods";
 import type { CarModConfig, MapId, MpPlayerInfo, MpRacerSnapshot, SpeedPresetId, VehicleId } from "./types";
 
+export const DEFAULT_MP_PLAYERS = 16;
+export const MAX_MP_PLAYERS = 20;
+
 const PEER_PREFIX = "aeroracer-v5-";
 const PEER_OPTIONS = {
   config: {
@@ -14,7 +17,7 @@ const PEER_OPTIONS = {
 
 export interface MpCallbacks {
   onStatus: (msg: string) => void;
-  onRosterChange: (roster: MpPlayerInfo[], isHost: boolean, myId: string) => void;
+  onRosterChange: (roster: MpPlayerInfo[], isHost: boolean, myId: string, maxPlayers: number) => void;
   onRoomCreated: (code: string) => void;
   onDisconnectedToMenu: () => void;
   onStartRace: (roster: MpPlayerInfo[], mapId: MapId, speedPreset: SpeedPresetId) => void;
@@ -29,6 +32,7 @@ export class MultiplayerManager {
   isHost = false;
   roomCode = "";
   myId = "";
+  maxPlayers = DEFAULT_MP_PLAYERS;
   roster: MpPlayerInfo[] = [];
 
   private peer: Peer | null = null;
@@ -52,6 +56,20 @@ export class MultiplayerManager {
 
   resetSyncTimer(): void {
     this.syncAccum = 0;
+  }
+
+  setMaxPlayers(limit: number): void {
+    const clamped = Math.max(2, Math.min(MAX_MP_PLAYERS, Math.round(limit)));
+    this.maxPlayers = Math.max(clamped, this.roster.length);
+    if (this.active && this.isHost && this.cb.isInMenu()) {
+      this.cb.onRosterChange(this.roster, true, this.myId, this.maxPlayers);
+      this.cb.onStatus(`房間人數上限已調整為 ${this.maxPlayers} 人（目前 ${this.roster.length} / ${this.maxPlayers} 人）。`);
+      this.broadcastFromHost({
+        type: "LOBBY_UPDATE",
+        roster: this.roster,
+        maxPlayers: this.maxPlayers
+      });
+    }
   }
 
   leave(): void {
@@ -82,10 +100,17 @@ export class MultiplayerManager {
     });
   }
 
-  createRoom(myName: string, vehicleId: VehicleId, paintId: string, mods?: CarModConfig): void {
+  createRoom(
+    myName: string,
+    vehicleId: VehicleId,
+    paintId: string,
+    mods?: CarModConfig,
+    maxPlayers = DEFAULT_MP_PLAYERS
+  ): void {
     this.leave();
     this.isHost = true;
     this.active = true;
+    this.maxPlayers = Math.max(2, Math.min(MAX_MP_PLAYERS, Math.round(maxPlayers)));
     this.roomCode = this.generateRoomCode();
     const peerId = PEER_PREFIX + this.roomCode;
     this.myId = peerId;
@@ -97,8 +122,8 @@ export class MultiplayerManager {
     peer.on("open", () => {
       this.roster = [{ id: peerId, name: myName, vehicleId, paintId, mods }];
       this.cb.onRoomCreated(this.roomCode);
-      this.cb.onRosterChange(this.roster, true, this.myId);
-      this.cb.onStatus("房間已建立！分享代碼或邀請連結給朋友加入。");
+      this.cb.onRosterChange(this.roster, true, this.myId, this.maxPlayers);
+      this.cb.onStatus(`房間已建立（最多 ${this.maxPlayers} 人）！分享代碼或邀請連結給朋友加入。`);
     });
 
     peer.on("connection", (conn) => {
@@ -108,8 +133,12 @@ export class MultiplayerManager {
         this.guestConns.delete(conn.peer);
         if (this.cb.isInMenu()) {
           this.roster = this.roster.filter((p) => p.id !== conn.peer);
-          this.cb.onRosterChange(this.roster, true, this.myId);
-          this.broadcastFromHost({ type: "LOBBY_UPDATE", roster: this.roster });
+          this.cb.onRosterChange(this.roster, true, this.myId, this.maxPlayers);
+          this.broadcastFromHost({
+            type: "LOBBY_UPDATE",
+            roster: this.roster,
+            maxPlayers: this.maxPlayers
+          });
         } else {
           this.cb.onPeerLeftDuringRace(conn.peer);
         }
@@ -118,7 +147,7 @@ export class MultiplayerManager {
 
     peer.on("error", (err: { type?: string }) => {
       if (err && err.type === "unavailable-id") {
-        this.createRoom(myName, vehicleId, paintId, mods);
+        this.createRoom(myName, vehicleId, paintId, mods, this.maxPlayers);
         return;
       }
       this.cb.onStatus("連線發生錯誤（可能網路受限），請重試或改玩單人模式。");
@@ -184,8 +213,12 @@ export class MultiplayerManager {
         me.paintId = paintId;
         me.mods = mods;
       }
-      this.cb.onRosterChange(this.roster, true, this.myId);
-      this.broadcastFromHost({ type: "LOBBY_UPDATE", roster: this.roster });
+      this.cb.onRosterChange(this.roster, true, this.myId, this.maxPlayers);
+      this.broadcastFromHost({
+        type: "LOBBY_UPDATE",
+        roster: this.roster,
+        maxPlayers: this.maxPlayers
+      });
     } else if (this.hostConn && this.hostConn.open) {
       try {
         this.hostConn.send({ type: "SET_LOADOUT", vehicleId, paintId, mods });
@@ -217,7 +250,9 @@ export class MultiplayerManager {
   tickSync(dt: number, mySnapshot: MpRacerSnapshot, allStates: MpRacerSnapshot[]): void {
     if (!this.active) return;
     this.syncAccum += dt;
-    if (this.syncAccum < 0.05) return;
+    // 超過 10 人同場時平滑降頻至 15Hz，避免房主 WebRTC 頻寬擁擠
+    const syncInterval = this.roster.length > 10 ? 0.066 : 0.05;
+    if (this.syncAccum < syncInterval) return;
     this.syncAccum = 0;
 
     if (this.isHost) {
@@ -234,9 +269,13 @@ export class MultiplayerManager {
 
     if (this.isHost) {
       if (data.type === "HELLO") {
-        if (this.roster.length >= 4) {
-          const conn = this.guestConns.get(fromPeerId);
-          if (conn && conn.open) conn.send({ type: "ROOM_FULL" });
+        const conn = this.guestConns.get(fromPeerId);
+        if (!this.cb.isInMenu()) {
+          if (conn && conn.open) conn.send({ type: "RACE_IN_PROGRESS" });
+          return;
+        }
+        if (this.roster.length >= this.maxPlayers) {
+          if (conn && conn.open) conn.send({ type: "ROOM_FULL", maxPlayers: this.maxPlayers });
           return;
         }
         if (!this.roster.some((p) => p.id === fromPeerId)) {
@@ -248,17 +287,25 @@ export class MultiplayerManager {
             mods: sanitizeCarMods(data.mods)
           });
         }
-        this.cb.onRosterChange(this.roster, true, this.myId);
-        this.cb.onStatus(`房間已就緒！目前 ${this.roster.length} 位玩家連線。`);
-        this.broadcastFromHost({ type: "LOBBY_UPDATE", roster: this.roster });
+        this.cb.onRosterChange(this.roster, true, this.myId, this.maxPlayers);
+        this.cb.onStatus(`房間已就緒！目前 ${this.roster.length} / ${this.maxPlayers} 位玩家連線。`);
+        this.broadcastFromHost({
+          type: "LOBBY_UPDATE",
+          roster: this.roster,
+          maxPlayers: this.maxPlayers
+        });
       } else if (data.type === "SET_LOADOUT") {
         const item = this.roster.find((p) => p.id === fromPeerId);
         if (item) {
           item.vehicleId = (data.vehicleId as VehicleId) || item.vehicleId;
           item.paintId = String(data.paintId || item.paintId);
           if (data.mods) item.mods = sanitizeCarMods(data.mods);
-          this.cb.onRosterChange(this.roster, true, this.myId);
-          this.broadcastFromHost({ type: "LOBBY_UPDATE", roster: this.roster });
+          this.cb.onRosterChange(this.roster, true, this.myId, this.maxPlayers);
+          this.broadcastFromHost({
+            type: "LOBBY_UPDATE",
+            roster: this.roster,
+            maxPlayers: this.maxPlayers
+          });
         }
       } else if (data.type === "PLAYER_STATE" && data.state) {
         this.cb.onRemoteState(fromPeerId, data.state as MpRacerSnapshot);
@@ -269,13 +316,23 @@ export class MultiplayerManager {
       }
     } else {
       if (data.type === "ROOM_FULL") {
-        this.cb.onStatus("該房間已滿（最多 4 人）。");
+        const cap = Number(data.maxPlayers) || MAX_MP_PLAYERS;
+        this.cb.onStatus(`該房間已滿（最多 ${cap} 人）。`);
+        this.leave();
+        this.cb.onDisconnectedToMenu();
+      } else if (data.type === "RACE_IN_PROGRESS") {
+        this.cb.onStatus("該房間的比賽已經開始，請等本場結束後再加入。");
         this.leave();
         this.cb.onDisconnectedToMenu();
       } else if (data.type === "LOBBY_UPDATE") {
         this.roster = (data.roster as MpPlayerInfo[]) || [];
-        this.cb.onRosterChange(this.roster, false, this.myId);
-        this.cb.onStatus("已加入房間！可到「車庫選車」換車與改色，等待房主開賽...");
+        if (typeof data.maxPlayers === "number" && data.maxPlayers >= 2) {
+          this.maxPlayers = Math.min(MAX_MP_PLAYERS, Math.round(data.maxPlayers));
+        }
+        this.cb.onRosterChange(this.roster, false, this.myId, this.maxPlayers);
+        this.cb.onStatus(
+          `已加入房間（目前 ${this.roster.length} / ${this.maxPlayers} 人）！可到「車庫改裝」換車，等待房主開賽...`
+        );
       } else if (data.type === "START_RACE") {
         this.roster = (data.roster as MpPlayerInfo[]) || this.roster;
         this.cb.onStartRace(

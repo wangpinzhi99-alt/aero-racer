@@ -808,7 +808,7 @@ kbd.k-gp {
 
 /* 鍵盤快捷鍵自訂視窗 */
 .kb-modal-card {
-  width: min(680px, 95vw);
+  width: min(740px, 95vw);
   max-height: 90vh;
   overflow-y: auto;
   background: var(--glass-strong);
@@ -822,8 +822,36 @@ kbd.k-gp {
   font-size: 13px;
   font-weight: 700;
   color: #bae6fd;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   line-height: 1.5;
+}
+
+.kb-live-status {
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(15, 28, 52, 0.85);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  font-size: 13px;
+  font-weight: 800;
+  color: #e0f2fe;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.kb-live-status.warn {
+  border-color: var(--gold);
+  background: rgba(120, 53, 15, 0.55);
+  color: #fef08a;
+}
+
+.kb-live-status.ok {
+  border-color: #34d399;
+  background: rgba(6, 78, 59, 0.45);
+  color: #d1fae5;
 }
 
 .kb-preset-row {
@@ -840,9 +868,9 @@ kbd.k-gp {
 
 .kb-row {
   display: grid;
-  grid-template-columns: 1fr auto auto;
+  grid-template-columns: 1fr repeat(3, minmax(92px, auto));
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   padding: 10px 12px;
   border-radius: 12px;
   background: rgba(15, 28, 52, 0.76);
@@ -861,16 +889,17 @@ kbd.k-gp {
 }
 
 .kb-slot-btn {
-  min-width: 104px;
-  padding: 8px 12px;
+  min-width: 92px;
+  padding: 8px 10px;
   border-radius: 9px;
   border: 1.5px solid rgba(56, 189, 248, 0.48);
   background: rgba(10, 19, 36, 0.9);
   color: #f8fafc;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 900;
   cursor: pointer;
   transition: all 0.12s ease;
+  white-space: nowrap;
 }
 
 .kb-slot-btn:hover {
@@ -891,12 +920,19 @@ kbd.k-gp {
   box-shadow: 0 0 14px rgba(251, 146, 60, 0.55);
 }
 
+.kb-slot-btn.flash-hit {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.35);
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.55);
+}
+
 @media (max-width: 640px) {
   .kb-preset-row {
     grid-template-columns: 1fr;
   }
   .kb-row {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
   }
   .kb-row > div:first-child {
     grid-column: 1 / -1;
@@ -1433,6 +1469,9 @@ kbd.k-gp {
   display: grid;
   gap: 7px;
   margin-bottom: 12px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .mp-roster li {

@@ -107,7 +107,7 @@
         <div class="brand-mark">AERO<span>GT</span></div>
         <div class="brand-sub">
           <div class="brand-zh">天際賽車</div>
-          <div class="brand-meta">PRO AI · KEYBINDS · V10</div>
+          <div class="brand-meta">20P ROOM · KEYBINDS · V10.1</div>
         </div>
       </div>
 
@@ -250,12 +250,22 @@
 
       <!-- 分頁 4：多人連線 -->
       <section class="tab-pane" data-pane="online">
-        <div class="pane-kicker">ONLINE MULTIPLAYER · 2–4 PLAYERS</div>
+        <div class="pane-kicker">ONLINE MULTIPLAYER · 2–20 PLAYERS</div>
         <h2 class="pane-title">多人連線對戰</h2>
 
         <div class="mp-field">
           <label for="mp-name-input">車手暱稱</label>
           <input id="mp-name-input" class="mp-input" type="text" maxlength="10" value="賽車手" />
+        </div>
+
+        <div id="mp-max-group" class="control-group" style="margin-bottom: 12px;">
+          <div class="group-label">房間人數上限（最多 20 人同場競速）</div>
+          <div id="mp-max-pills" class="seg-group">
+            <button class="seg-btn" type="button" data-mpmax="8">8 人</button>
+            <button class="seg-btn" type="button" data-mpmax="12">12 人</button>
+            <button class="seg-btn selected" type="button" data-mpmax="16">16 人</button>
+            <button class="seg-btn" type="button" data-mpmax="20">20 人</button>
+          </div>
         </div>
 
         <div id="mp-choice-row" class="mp-actions-col">
@@ -277,7 +287,7 @@
           </div>
         </div>
 
-        <div id="mp-status" class="mp-status-box">建立房間取得代碼，或輸入朋友房號即可連線競速。</div>
+        <div id="mp-status" class="mp-status-box">建立房間取得代碼（最高支援 20 人），或輸入朋友房號即可連線競速。</div>
         <ul id="mp-player-list" class="mp-roster"></ul>
 
         <div id="mp-lobby-actions" class="mp-actions-col" style="display: none;">
@@ -292,28 +302,28 @@
         <h2 class="pane-title">鍵盤與手把操作說明</h2>
         <div class="manual-list">
           <div class="manual-item">
-            <div class="manual-keys"><kbd>↑</kbd> <kbd>W</kbd> ／ <kbd class="k-gp">RT / R2</kbd> <kbd class="k-gp">A / ✕</kbd></div>
+            <div class="manual-keys"><span id="manual-kb-throttle"><kbd>↑</kbd> <kbd>W</kbd></span> ／ <kbd class="k-gp">RT / R2</kbd> <kbd class="k-gp">A / ✕</kbd></div>
             <div><strong>加速前進（手把支援類比油門）</strong><br /><span>輕按微調速度、重壓全速衝刺；倒數時按油門可原地催轉速！</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd>↓</kbd> <kbd>S</kbd> ／ <kbd class="k-gp">LT / L2</kbd> <kbd class="k-gp">X / □</kbd></div>
+            <div class="manual-keys"><span id="manual-kb-brake"><kbd>↓</kbd> <kbd>S</kbd></span> ／ <kbd class="k-gp">LT / L2</kbd> <kbd class="k-gp">X / □</kbd></div>
             <div><strong>煞車 ／ 倒車（手把類比煞車）</strong><br /><span>高速時煞車，停穩後繼續按即倒車。</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd> ／ <kbd class="k-gp">左搖桿</kbd></div>
+            <div class="manual-keys"><span id="manual-kb-steer"><kbd>←</kbd> <kbd>→</kbd> <kbd>A</kbd> <kbd>D</kbd></span> ／ <kbd class="k-gp">左搖桿</kbd></div>
             <div><strong>左右轉彎</strong><br /><span>手把左搖桿細膩類比轉向，也可用十字鍵微調。</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd class="k-gold">空白鍵</kbd> <kbd class="k-gold">Shift</kbd> ／ <kbd class="k-gp">B / ○</kbd> <kbd class="k-gp">LB / L1</kbd></div>
+            <div class="manual-keys"><span id="manual-kb-drift"><kbd class="k-gold">空白鍵</kbd> <kbd class="k-gold">左 Shift</kbd> <kbd class="k-gold">右 Shift</kbd></span> ／ <kbd class="k-gp">B / ○</kbd> <kbd class="k-gp">LB / L1</kbd></div>
             <div><strong>街頭鐘擺連甩</strong><br /><span>入彎按住拉煙橫移＋手把震動回饋，左右反打就能 S 彎連甩！</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> ／ <kbd class="k-gp">Y / △</kbd> <kbd class="k-gp">RB / R1</kbd></div>
+            <div class="manual-keys"><span id="manual-kb-nitro"><kbd class="k-nitro">E</kbd> <kbd class="k-nitro">N</kbd> <kbd class="k-nitro">X</kbd></span> ／ <kbd class="k-gp">Y / △</kbd> <kbd class="k-gp">RB / R1</kbd></div>
             <div><strong>氮氣加速</strong><br /><span>按住噴射紫藍氮氣！甩尾與跑完一圈皆會大幅補充氮氣。</span></div>
           </div>
           <div class="manual-item">
-            <div class="manual-keys"><kbd class="k-gp">LB / RB</kbd> <kbd class="k-gp">右搖桿</kbd> <kbd class="k-gp">Start</kbd> ／ <kbd>M</kbd></div>
-            <div><strong>手把選單導覽與快捷</strong><br /><span>選單可用 LB/RB 換頁、十字鍵＋A 選取、右搖桿 360° 賞車、RT 催油門、Start 直接開賽、Select 或 M 靜音。</span></div>
+            <div class="manual-keys"><kbd class="k-gp">LB / RB</kbd> <kbd class="k-gp">右搖桿</kbd> <kbd class="k-gp">Start</kbd> ／ <span id="manual-kb-misc"><kbd>M</kbd> <kbd>R</kbd></span></div>
+            <div><strong>快捷鍵與手把選單導覽</strong><br /><span>鍵盤可按 M 靜音、R 快速重開（皆可在「快捷鍵」自訂）；手把可用 LB/RB 換頁、十字鍵＋A 選取、右搖桿 360° 賞車、Start 開賽。</span></div>
           </div>
           <div class="manual-item">
             <div class="manual-keys"><kbd class="k-gold">📱 手機 ／ 平板多點觸控</kbd></div>
@@ -475,7 +485,11 @@
       </div>
 
       <div class="kb-hint">
-        點選任一「主按鍵」或「副按鍵」後直接按下鍵盤即可改鍵（按 <strong>ESC</strong> 取消、按 <strong>Backspace</strong> 可清除副鍵），設定會自動存檔。
+        每個動作皆有 <strong>3 組鍵位</strong>（主／副／備用）。點選任一按鈕後按下鍵盤即可綁定（按 <strong>ESC</strong> 取消、在鍵位上按<strong>右鍵</strong>可清除）；支援左右 Shift、數字鍵盤、功能鍵與中文輸入法！
+      </div>
+
+      <div id="kb-live-status" class="kb-live-status">
+        <span>即時按鍵測試：在此視窗直接按任意鍵可即時驗證瀏覽器是否收到訊號</span>
       </div>
 
       <div class="kb-preset-row">

@@ -33,8 +33,11 @@ import {
   KEY_ACTION_META,
   KeybindManager,
   formatKeyCode,
+  getNormalizedKeyCode,
+  getReservedKeyWarning,
   type KeyAction,
-  type KeyPresetId
+  type KeyPresetId,
+  type KeySlotIndex
 } from "./keybinds";
 import { buildTrackSvgPreview, drawRaceMinimap } from "./minimap";
 import {
@@ -56,7 +59,7 @@ import {
   sanitizeCarMods,
   saveGarage
 } from "./mods";
-import { MultiplayerManager } from "./multiplayer";
+import { DEFAULT_MP_PLAYERS, MultiplayerManager } from "./multiplayer";
 import { resolveSoftCollisions, stepRacerPhysics, type PhysicsSoundCallbacks } from "./physics";
 import { buildTrackData } from "./tracks";
 import type {
@@ -153,6 +156,8 @@ const statHandlingValEl = byId<HTMLElement>("stat-handling-val");
 const statDriftValEl = byId<HTMLElement>("stat-drift-val");
 
 const mpNameInput = byId<HTMLInputElement>("mp-name-input");
+const mpMaxGroupEl = byId<HTMLDivElement>("mp-max-group");
+const mpMaxPillsEl = byId<HTMLDivElement>("mp-max-pills");
 const mpChoiceRowEl = byId<HTMLDivElement>("mp-choice-row");
 const mpCodeInput = byId<HTMLInputElement>("mp-code-input");
 const btnMpHost = byId<HTMLButtonElement>("btn-mp-host");
@@ -200,13 +205,21 @@ function handleToggleMute(): void {
   if (!sound.isMuted()) sound.playUiClick();
 }
 
-btnAudioMute.addEventListener("click", handleToggleMute);
-btnHudMute.addEventListener("click", handleToggleMute);
+btnAudioMute.addEventListener("click", () => {
+  handleToggleMute();
+  btnAudioMute.blur();
+});
+btnHudMute.addEventListener("click", () => {
+  handleToggleMute();
+  btnHudMute.blur();
+});
 audioVolumeSlider.addEventListener("input", () => {
   sound.unlock();
   sound.setVolume(Number(audioVolumeSlider.value) / 100);
   syncAudioUi();
 });
+audioVolumeSlider.addEventListener("change", () => audioVolumeSlider.blur());
+audioVolumeSlider.addEventListener("pointerup", () => audioVolumeSlider.blur());
 syncAudioUi();
 
 // 首次互動自動解鎖瀏覽器 AudioContext（相容 iOS Safari 與 Android Chrome）
@@ -283,6 +296,7 @@ let selectedMapId: MapId = "silver";
 let selectedDifficulty: DifficultyId = "normal";
 let selectedSpeedPreset: SpeedPresetId = "standard";
 let selectedAiCount = GAME_CONFIG.defaultAiCount;
+let selectedMpMaxPlayers = DEFAULT_MP_PLAYERS;
 
 let gameMode: GameMode = "ai";
 let raceState: RaceState = "menu";
@@ -382,7 +396,7 @@ window.addEventListener("orientationchange", () => {
 window.visualViewport?.addEventListener("resize", handleViewportResize);
 
 // ============================================================================
-// 自訂鍵盤快捷鍵系統（支援主鍵／副鍵改鍵、預設配置、快速重開與防捲動）
+// 自訂鍵盤快捷鍵系統（3 組鍵位、中文 IME 相容、Capture 優先攔截、防焦點劫持與即時測試）
 // ============================================================================
 const heldKeyCodes = new Set<string>();
 
@@ -391,12 +405,21 @@ const btnOpenKeybindsInline = byId<HTMLButtonElement>("btn-open-keybinds-inline"
 const keybindsModalEl = byId<HTMLDivElement>("keybinds-modal");
 const btnKbClose = byId<HTMLButtonElement>("btn-kb-close");
 const kbListEl = byId<HTMLDivElement>("kb-list");
+const kbLiveStatusEl = byId<HTMLDivElement>("kb-live-status");
 const hudDriftKeyLabelEl = byId<HTMLSpanElement>("hud-drift-key-label");
 const hudNitroKeyLabelEl = byId<HTMLSpanElement>("hud-nitro-key-label");
 const quickKeysStripEl = byId<HTMLDivElement>("quick-keys-strip");
+const manualKbThrottleEl = byId<HTMLSpanElement>("manual-kb-throttle");
+const manualKbBrakeEl = byId<HTMLSpanElement>("manual-kb-brake");
+const manualKbSteerEl = byId<HTMLSpanElement>("manual-kb-steer");
+const manualKbDriftEl = byId<HTMLSpanElement>("manual-kb-drift");
+const manualKbNitroEl = byId<HTMLSpanElement>("manual-kb-nitro");
+const manualKbMiscEl = byId<HTMLSpanElement>("manual-kb-misc");
 
 let keybindsModalOpen = false;
-let capturingKeyTarget: { action: KeyAction; slot: 0 | 1 } | null = null;
+let capturingKeyTarget: { action: KeyAction; slot: KeySlotIndex } | null = null;
+let justCapturedKeyCode: string | null = null;
+let kbFlashTimer: number | null = null;
 
 function clearKeys(): void {
   heldKeyCodes.clear();
@@ -414,6 +437,12 @@ function getKeyboardState() {
     drift: keybinds.isAnyKeyHeld("drift", heldKeyCodes),
     nitro: keybinds.isAnyKeyHeld("nitro", heldKeyCodes)
   };
+}
+
+function renderKbdTags(labels: string[], extraClass = ""): string {
+  const cls = extraClass ? ` class="${extraClass}"` : "";
+  if (labels.length === 0) return `<kbd${cls}>未設定</kbd>`;
+  return labels.map((l) => `<kbd${cls}>${escapeHtml(l)}</kbd>`).join(" ");
 }
 
 function syncKeybindLabels(): void {
@@ -434,40 +463,128 @@ function syncKeybindLabels(): void {
     <span><kbd class="k-nitro">${escapeHtml(nitroLbl)}</kbd> 氮氣</span>
     <span><kbd>${escapeHtml(restartLbl)}</kbd> 重開</span>
   `;
+
+  manualKbThrottleEl.innerHTML = renderKbdTags(keybinds.getAllLabels("throttle"));
+  manualKbBrakeEl.innerHTML = renderKbdTags(keybinds.getAllLabels("brake"));
+  manualKbSteerEl.innerHTML = renderKbdTags([
+    ...keybinds.getAllLabels("left"),
+    ...keybinds.getAllLabels("right")
+  ]);
+  manualKbDriftEl.innerHTML = renderKbdTags(keybinds.getAllLabels("drift"), "k-gold");
+  manualKbNitroEl.innerHTML = renderKbdTags(keybinds.getAllLabels("nitro"), "k-nitro");
+  manualKbMiscEl.innerHTML = renderKbdTags([
+    ...keybinds.getAllLabels("mute"),
+    ...keybinds.getAllLabels("restart")
+  ]);
 }
+
+function setKbLiveStatus(message: string, tone: "normal" | "ok" | "warn" = "normal", showClearBtn = false): void {
+  kbLiveStatusEl.className = `kb-live-status${tone === "ok" ? " ok" : tone === "warn" ? " warn" : ""}`;
+  kbLiveStatusEl.innerHTML = `<span>${escapeHtml(message)}</span>${
+    showClearBtn ? `<button id="btn-kb-clear-slot" class="mini-btn" type="button">清除此格鍵位</button>` : ""
+  }`;
+  if (showClearBtn) {
+    const clearBtn = document.getElementById("btn-kb-clear-slot") as HTMLButtonElement | null;
+    clearBtn?.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      if (!capturingKeyTarget) return;
+      const cleared = keybinds.clearSlot(capturingKeyTarget.action, capturingKeyTarget.slot);
+      capturingKeyTarget = null;
+      if (cleared) {
+        sound.playUiClick();
+        setKbLiveStatus("已清除該鍵位（每個動作會自動保留至少 1 個有效按鍵）", "ok");
+      } else {
+        setKbLiveStatus("無法清除最後一個鍵位，請改綁其他按鍵或先設定其他格！", "warn");
+      }
+      renderKeybindsModal();
+      syncKeybindLabels();
+    });
+  }
+}
+
+function flashKeybindMatch(action: KeyAction, code: string): void {
+  const slots = keybinds.bindings[action];
+  const slotIdx = slots.indexOf(code);
+  if (slotIdx < 0) return;
+  const btn = kbListEl.querySelector<HTMLButtonElement>(
+    `[data-kb-action="${action}"][data-kb-slot="${slotIdx}"]`
+  );
+  if (!btn) return;
+  kbListEl.querySelectorAll(".kb-slot-btn.flash-hit").forEach((el) => el.classList.remove("flash-hit"));
+  btn.classList.add("flash-hit");
+  if (kbFlashTimer != null) window.clearTimeout(kbFlashTimer);
+  kbFlashTimer = window.setTimeout(() => btn.classList.remove("flash-hit"), 420);
+}
+
+const SLOT_PREFIXES = ["主", "副", "備"] as const;
 
 function renderKeybindsModal(): void {
   kbListEl.innerHTML = KEY_ACTION_META.map((meta) => {
-    const [k0, k1] = keybinds.bindings[meta.key];
-    const listen0 = capturingKeyTarget?.action === meta.key && capturingKeyTarget?.slot === 0;
-    const listen1 = capturingKeyTarget?.action === meta.key && capturingKeyTarget?.slot === 1;
+    const slots = keybinds.bindings[meta.key];
+    const buttonsHtml = ([0, 1, 2] as KeySlotIndex[])
+      .map((slotIdx) => {
+        const k = slots[slotIdx];
+        const listening =
+          capturingKeyTarget?.action === meta.key && capturingKeyTarget?.slot === slotIdx;
+        const label = listening ? "請按鍵盤..." : `${SLOT_PREFIXES[slotIdx]}：${formatKeyCode(k)}`;
+        return `
+          <button
+            type="button"
+            class="kb-slot-btn ${listening ? "listening" : !k ? "empty" : ""}"
+            data-kb-action="${meta.key}"
+            data-kb-slot="${slotIdx}"
+            title="左鍵點擊改鍵；右鍵快速清除"
+          >${escapeHtml(label)}</button>
+        `;
+      })
+      .join("");
     return `
       <div class="kb-row">
         <div>
           <div class="kb-name">${meta.label}</div>
           <div class="kb-desc">${meta.desc}</div>
         </div>
-        <button type="button" class="kb-slot-btn ${listen0 ? "listening" : !k0 ? "empty" : ""}" data-kb-action="${meta.key}" data-kb-slot="0">
-          ${listen0 ? "請按鍵盤..." : `主：${escapeHtml(formatKeyCode(k0))}`}
-        </button>
-        <button type="button" class="kb-slot-btn ${listen1 ? "listening" : !k1 ? "empty" : ""}" data-kb-action="${meta.key}" data-kb-slot="1">
-          ${listen1 ? "請按鍵盤..." : `副：${escapeHtml(formatKeyCode(k1))}`}
-        </button>
+        ${buttonsHtml}
       </div>
     `;
   }).join("");
 
   kbListEl.querySelectorAll<HTMLButtonElement>("[data-kb-action]").forEach((btn) => {
     btn.addEventListener("click", () => {
+      btn.blur();
       sound.playUiClick();
       const action = btn.dataset.kbAction as KeyAction;
-      const slot = (Number(btn.dataset.kbSlot) === 1 ? 1 : 0) as 0 | 1;
+      const slot = Math.min(2, Math.max(0, Number(btn.dataset.kbSlot) || 0)) as KeySlotIndex;
       if (capturingKeyTarget?.action === action && capturingKeyTarget?.slot === slot) {
         capturingKeyTarget = null;
+        setKbLiveStatus("已取消改鍵，直接按鍵盤任一鍵可測試訊號。");
       } else {
         capturingKeyTarget = { action, slot };
+        const meta = KEY_ACTION_META.find((m) => m.key === action);
+        const canClear = keybinds.getActiveKeys(action).length > 1 && keybinds.bindings[action][slot] !== "";
+        setKbLiveStatus(
+          `正在為「${meta?.label ?? action}（${SLOT_PREFIXES[slot]}鍵）」偵測按鍵，請直接按下鍵盤（ESC 取消）...`,
+          "normal",
+          canClear
+        );
       }
       renderKeybindsModal();
+    });
+
+    btn.addEventListener("contextmenu", (ev) => {
+      ev.preventDefault();
+      btn.blur();
+      const action = btn.dataset.kbAction as KeyAction;
+      const slot = Math.min(2, Math.max(0, Number(btn.dataset.kbSlot) || 0)) as KeySlotIndex;
+      capturingKeyTarget = null;
+      if (keybinds.clearSlot(action, slot)) {
+        sound.playUiClick();
+        setKbLiveStatus("已右鍵清除該鍵位。", "ok");
+        renderKeybindsModal();
+        syncKeybindLabels();
+      } else {
+        setKbLiveStatus("每個動作至少需保留 1 個鍵位。", "warn");
+      }
     });
   });
 }
@@ -476,30 +593,43 @@ function openKeybindsModal(): void {
   sound.unlock();
   sound.playUiClick();
   clearKeys();
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
   capturingKeyTarget = null;
   keybindsModalOpen = true;
   keybindsModalEl.style.display = "flex";
+  setKbLiveStatus("即時按鍵測試：在此視窗直接按任意鍵，即可驗證瀏覽器收到的鍵碼與對應動作");
   renderKeybindsModal();
 }
 
 function closeKeybindsModal(): void {
   sound.playUiClick();
   capturingKeyTarget = null;
+  justCapturedKeyCode = null;
   keybindsModalOpen = false;
   keybindsModalEl.style.display = "none";
 }
 
-btnOpenKeybinds.addEventListener("click", openKeybindsModal);
-btnOpenKeybindsInline.addEventListener("click", openKeybindsModal);
+btnOpenKeybinds.addEventListener("click", () => {
+  btnOpenKeybinds.blur();
+  openKeybindsModal();
+});
+btnOpenKeybindsInline.addEventListener("click", () => {
+  btnOpenKeybindsInline.blur();
+  openKeybindsModal();
+});
 btnKbClose.addEventListener("click", closeKeybindsModal);
 keybindsModalEl.addEventListener("click", (e) => {
   if (e.target === keybindsModalEl) closeKeybindsModal();
 });
 keybindsModalEl.querySelectorAll<HTMLButtonElement>("[data-kbpreset]").forEach((btn) => {
   btn.addEventListener("click", () => {
+    btn.blur();
     sound.playUiClick();
     capturingKeyTarget = null;
     keybinds.applyPreset(btn.dataset.kbpreset as KeyPresetId);
+    setKbLiveStatus(`已套用預設配置「${btn.textContent?.trim() ?? ""}」並自動存檔！`, "ok");
     renderKeybindsModal();
     syncKeybindLabels();
   });
@@ -507,72 +637,154 @@ keybindsModalEl.querySelectorAll<HTMLButtonElement>("[data-kbpreset]").forEach((
 
 syncKeybindLabels();
 
+const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "password", "url", "tel", "number"]);
+
 function isTypingInInput(e: KeyboardEvent): boolean {
-  const target = e.target as HTMLElement | null;
-  const tag = target?.tagName?.toUpperCase() ?? "";
-  return tag === "INPUT" || tag === "TEXTAREA";
+  const target = (e.target as HTMLElement | null) ?? (document.activeElement as HTMLElement | null);
+  if (!target) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName?.toUpperCase() ?? "";
+  if (tag === "TEXTAREA") return true;
+  if (tag === "INPUT") {
+    const inputType = ((target as HTMLInputElement).type || "text").toLowerCase();
+    // 只有文字輸入框會暫停快捷鍵；音量/手把滑桿 (<input type="range">) 絕對不可鎖死鍵盤！
+    return TEXT_INPUT_TYPES.has(inputType);
+  }
+  return false;
 }
 
 window.addEventListener(
   "keydown",
   (e) => {
+    const code = getNormalizedKeyCode(e);
+
     if (capturingKeyTarget) {
       e.preventDefault();
       e.stopPropagation();
-      if (e.code === "Escape") {
+      if (!code) {
+        setKbLiveStatus("未能辨識該按鍵，請換另一個鍵再試一次。", "warn");
+        return;
+      }
+      justCapturedKeyCode = code;
+      if (code === "Escape") {
         capturingKeyTarget = null;
+        setKbLiveStatus("已取消改鍵。");
         renderKeybindsModal();
         return;
       }
-      if ((e.code === "Backspace" || e.code === "Delete") && capturingKeyTarget.slot === 1) {
-        keybinds.clearSlot(capturingKeyTarget.action, 1);
-      } else {
-        keybinds.setBinding(capturingKeyTarget.action, capturingKeyTarget.slot, e.code);
-      }
+      const meta = KEY_ACTION_META.find((m) => m.key === capturingKeyTarget!.action);
+      keybinds.setBinding(capturingKeyTarget.action, capturingKeyTarget.slot, code);
       sound.playUpgradeWrench();
+      const warn = getReservedKeyWarning(code);
+      if (warn) {
+        setKbLiveStatus(`已綁定「${meta?.label ?? ""}」為 ${formatKeyCode(code)}（${code}）。${warn}`, "warn");
+      } else {
+        setKbLiveStatus(`已成功綁定「${meta?.label ?? ""}」→ ${formatKeyCode(code)}（${code}）！`, "ok");
+      }
       capturingKeyTarget = null;
       renderKeybindsModal();
       syncKeybindLabels();
       return;
     }
 
-    if (e.code === "Escape" && keybindsModalOpen) {
-      closeKeybindsModal();
+    if (keybindsModalOpen) {
+      if (code === "Escape") {
+        e.preventDefault();
+        closeKeybindsModal();
+        return;
+      }
+      if (code) {
+        e.preventDefault();
+        const matched = keybinds.findActionForCode(code);
+        if (matched) {
+          const meta = KEY_ACTION_META.find((m) => m.key === matched);
+          setKbLiveStatus(
+            `偵測到按鍵：${formatKeyCode(code)}（${code}）→ 對應「${meta?.label ?? matched}」`,
+            "ok"
+          );
+          flashKeybindMatch(matched, code);
+        } else {
+          setKbLiveStatus(`偵測到按鍵：${formatKeyCode(code)}（${code}）→ 目前尚未綁定任何動作`);
+        }
+      }
       return;
     }
 
-    if (keybinds.shouldPreventDefault(e.code) && !isTypingInInput(e)) {
-      e.preventDefault();
+    if (gamepadModalOpen) {
+      if (code === "Escape") {
+        e.preventDefault();
+        closeGamepadModal();
+      }
+      return;
     }
-    if (isTypingInInput(e) || keybindsModalOpen) return;
 
-    if (!e.repeat && keybinds.matches("mute", e.code)) {
+    if (!code) return;
+    if (isTypingInInput(e)) return;
+
+    if (keybinds.shouldPreventDefault(code)) {
+      e.preventDefault();
+      // 若焦點停留在畫面上某顆按鈕（例如靜音鈕），攔截空白鍵/Enter 避免誤觸按鈕
+      if (
+        (code === "Space" || code === "Enter" || code === "NumpadEnter") &&
+        document.activeElement instanceof HTMLButtonElement
+      ) {
+        document.activeElement.blur();
+      }
+    }
+
+    if (!e.repeat && keybinds.matches("mute", code)) {
       handleToggleMute();
       syncKeybindLabels();
       return;
     }
 
-    if (!e.repeat && keybinds.matches("restart", e.code)) {
+    if (!e.repeat && keybinds.matches("restart", code)) {
       if (raceState === "racing" || raceState === "countdown" || raceState === "finished") {
         if (gameMode === "ai") {
           startSinglePlayerRace();
         } else if (gameMode === "mp" && mp.active && mp.isHost && raceState === "finished") {
           mp.hostStartRace(selectedMapId, selectedSpeedPreset);
+        } else if (gameMode === "mp") {
+          showTempBanner("多人連線進行中無法單獨重開，請等完賽由房主重開。", 2.4);
         }
         return;
       }
     }
 
-    heldKeyCodes.add(e.code);
+    heldKeyCodes.add(code);
   },
-  { passive: false }
+  { capture: true, passive: false }
 );
 
-window.addEventListener("keyup", (e) => {
-  heldKeyCodes.delete(e.code);
-});
+window.addEventListener(
+  "keyup",
+  (e) => {
+    const code = getNormalizedKeyCode(e);
+    if (justCapturedKeyCode && code === justCapturedKeyCode) {
+      e.preventDefault();
+      e.stopPropagation();
+      justCapturedKeyCode = null;
+      return;
+    }
+    if (code) {
+      heldKeyCodes.delete(code);
+      if (
+        !isTypingInInput(e) &&
+        !keybindsModalOpen &&
+        (code === "AltLeft" || code === "AltRight") &&
+        keybinds.findActionForCode(code) !== null
+      ) {
+        e.preventDefault();
+      }
+    }
+  },
+  { capture: true, passive: false }
+);
 
 window.addEventListener("blur", clearKeys);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) clearKeys();
+});
 
 // ============================================================================
 // 地圖載入與賽車生成
@@ -971,24 +1183,25 @@ const mp = new MultiplayerManager({
     mpChoiceRowEl.style.display = "none";
     mpLobbyActionsEl.style.display = "flex";
   },
-  onRosterChange: (roster, isHost, myId) => {
+  onRosterChange: (roster, isHost, myId, maxPlayers) => {
     mpPlayerListEl.innerHTML = roster
       .map((p, idx) => {
         const paint = getPaintTheme(p.paintId);
         const vName = getVehicleDef(p.vehicleId).name;
         const tag = idx === 0 ? "（房主）" : "";
         const meTag = p.id === myId ? " ← 你" : "";
-        return `<li><span class="color-dot" style="background:${paint.css};"></span>${escapeHtml(p.name)}${tag} · ${escapeHtml(vName)}${meTag}</li>`;
+        return `<li><span class="color-dot" style="background:${paint.css};"></span>${idx + 1}. ${escapeHtml(p.name)}${tag} · ${escapeHtml(vName)}${meTag}</li>`;
       })
       .join("");
 
+    mpMaxGroupEl.style.display = isHost ? "block" : "none";
     if (isHost) {
       btnMpStart.style.display = "block";
       const enough = roster.length >= 2;
       btnMpStart.disabled = !enough;
       btnMpStart.textContent = enough
-        ? `開始連線比賽（目前 ${roster.length} 人）`
-        : "開始連線比賽（需至少 2 人）";
+        ? `開始連線比賽（目前 ${roster.length} / ${maxPlayers} 人）`
+        : `開始連線比賽（需至少 2 人 · 上限 ${maxPlayers} 人）`;
     } else {
       btnMpStart.style.display = "none";
     }
@@ -997,6 +1210,7 @@ const mp = new MultiplayerManager({
     mpRoomCodeBoxEl.style.display = "none";
     mpLobbyActionsEl.style.display = "none";
     mpChoiceRowEl.style.display = "flex";
+    mpMaxGroupEl.style.display = "block";
     mpPlayerListEl.innerHTML = "";
   },
   onStartRace: (roster, mapId, speedPreset) => {
@@ -1055,6 +1269,7 @@ function startSinglePlayerRace(): void {
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
   mpChoiceRowEl.style.display = "flex";
+  mpMaxGroupEl.style.display = "block";
   mpPlayerListEl.innerHTML = "";
 
   gameMode = "ai";
@@ -1184,6 +1399,7 @@ function returnToMenu(): void {
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
   mpChoiceRowEl.style.display = "flex";
+  mpMaxGroupEl.style.display = "block";
   mpPlayerListEl.innerHTML = "";
 
   effects.clear();
@@ -1699,16 +1915,30 @@ aiCountPillsEl.querySelectorAll<HTMLButtonElement>("[data-count]").forEach((btn)
 
 btnStartAi.addEventListener("click", startSinglePlayerRace);
 
+mpMaxPillsEl.querySelectorAll<HTMLButtonElement>("[data-mpmax]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    btn.blur();
+    sound.playUiClick();
+    selectedMpMaxPlayers = Number(btn.dataset.mpmax) || DEFAULT_MP_PLAYERS;
+    mpMaxPillsEl.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("selected"));
+    btn.classList.add("selected");
+    if (mp.active && mp.isHost) {
+      mp.setMaxPlayers(selectedMpMaxPlayers);
+    }
+  });
+});
+
 btnMpHost.addEventListener("click", () => {
   sound.playUiClick();
   const myName = mpNameInput.value.trim() || "房主車手";
-  mp.createRoom(myName, selectedVehicleId, selectedPaintId, selectedMods);
+  mp.createRoom(myName, selectedVehicleId, selectedPaintId, selectedMods, selectedMpMaxPlayers);
 });
 
 btnMpJoin.addEventListener("click", () => {
   sound.playUiClick();
   const myName = mpNameInput.value.trim() || "挑戰車手";
   mpChoiceRowEl.style.display = "none";
+  mpMaxGroupEl.style.display = "none";
   mpLobbyActionsEl.style.display = "flex";
   btnMpStart.style.display = "none";
   mp.joinRoom(mpCodeInput.value, myName, selectedVehicleId, selectedPaintId, selectedMods);
@@ -1745,6 +1975,7 @@ btnMpLeave.addEventListener("click", () => {
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
   mpChoiceRowEl.style.display = "flex";
+  mpMaxGroupEl.style.display = "block";
   mpPlayerListEl.innerHTML = "";
   mpStatusEl.textContent = "已離開房間。";
 });
@@ -2069,9 +2300,6 @@ btnOpenGpModal.addEventListener("click", openGamepadModal);
 btnGpClose.addEventListener("click", closeGamepadModal);
 gamepadModalEl.addEventListener("click", (e) => {
   if (e.target === gamepadModalEl) closeGamepadModal();
-});
-window.addEventListener("keydown", (e) => {
-  if (e.code === "Escape" && gamepadModalOpen) closeGamepadModal();
 });
 
 const btnGpSteamHid = byId<HTMLButtonElement>("btn-gp-steam-hid");

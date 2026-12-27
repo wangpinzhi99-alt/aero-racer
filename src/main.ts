@@ -29,6 +29,13 @@ import {
   type GamepadFrameState,
   type GamepadPresetId
 } from "./gamepad";
+import {
+  KEY_ACTION_META,
+  KeybindManager,
+  formatKeyCode,
+  type KeyAction,
+  type KeyPresetId
+} from "./keybinds";
 import { buildTrackSvgPreview, drawRaceMinimap } from "./minimap";
 import {
   BODYKIT_OPTIONS,
@@ -175,13 +182,15 @@ ruleLapsTextEl.textContent = String(GAME_CONFIG.totalLaps);
 // Web Audio 賽車音效引擎與靜音控制
 // ============================================================================
 const sound = new SoundEngine();
+const keybinds = new KeybindManager();
 
 function syncAudioUi(): void {
   const muted = sound.isMuted();
   const volPct = Math.round(sound.getVolume() * 100);
   btnAudioMute.textContent = muted || volPct === 0 ? "🔇" : volPct < 45 ? "🔉" : "🔊";
   audioVolumeSlider.value = String(muted ? 0 : volPct);
-  btnHudMute.textContent = muted || volPct === 0 ? "🔇 已靜音 [M]" : "🔊 音效 [M]";
+  const muteKey = keybinds.getPrimaryLabel("mute");
+  btnHudMute.textContent = muted || volPct === 0 ? `🔇 已靜音 [${muteKey}]` : `🔊 音效 [${muteKey}]`;
 }
 
 function handleToggleMute(): void {
@@ -373,18 +382,130 @@ window.addEventListener("orientationchange", () => {
 window.visualViewport?.addEventListener("resize", handleViewportResize);
 
 // ============================================================================
-// 鍵盤控制（方向鍵／WASD、Space／Shift 甩尾、E／N／X 氮氣、M 靜音；防止捲動網頁）
+// 自訂鍵盤快捷鍵系統（支援主鍵／副鍵改鍵、預設配置、快速重開與防捲動）
 // ============================================================================
-const keys = { up: false, down: false, left: false, right: false, drift: false, nitro: false };
+const heldKeyCodes = new Set<string>();
+
+const btnOpenKeybinds = byId<HTMLButtonElement>("btn-open-keybinds");
+const btnOpenKeybindsInline = byId<HTMLButtonElement>("btn-open-keybinds-inline");
+const keybindsModalEl = byId<HTMLDivElement>("keybinds-modal");
+const btnKbClose = byId<HTMLButtonElement>("btn-kb-close");
+const kbListEl = byId<HTMLDivElement>("kb-list");
+const hudDriftKeyLabelEl = byId<HTMLSpanElement>("hud-drift-key-label");
+const hudNitroKeyLabelEl = byId<HTMLSpanElement>("hud-nitro-key-label");
+const quickKeysStripEl = byId<HTMLDivElement>("quick-keys-strip");
+
+let keybindsModalOpen = false;
+let capturingKeyTarget: { action: KeyAction; slot: 0 | 1 } | null = null;
 
 function clearKeys(): void {
-  keys.up = false;
-  keys.down = false;
-  keys.left = false;
-  keys.right = false;
-  keys.drift = false;
-  keys.nitro = false;
+  heldKeyCodes.clear();
 }
+
+function getKeyboardState() {
+  if (keybindsModalOpen || capturingKeyTarget) {
+    return { up: false, down: false, left: false, right: false, drift: false, nitro: false };
+  }
+  return {
+    up: keybinds.isAnyKeyHeld("throttle", heldKeyCodes),
+    down: keybinds.isAnyKeyHeld("brake", heldKeyCodes),
+    left: keybinds.isAnyKeyHeld("left", heldKeyCodes),
+    right: keybinds.isAnyKeyHeld("right", heldKeyCodes),
+    drift: keybinds.isAnyKeyHeld("drift", heldKeyCodes),
+    nitro: keybinds.isAnyKeyHeld("nitro", heldKeyCodes)
+  };
+}
+
+function syncKeybindLabels(): void {
+  const driftLbl = keybinds.getPrimaryLabel("drift");
+  const nitroLbl = keybinds.getPrimaryLabel("nitro");
+  const muteLbl = keybinds.getPrimaryLabel("mute");
+  const restartLbl = keybinds.getPrimaryLabel("restart");
+  const steerPair = `${keybinds.getPrimaryLabel("throttle")}${keybinds.getPrimaryLabel("left")}${keybinds.getPrimaryLabel("brake")}${keybinds.getPrimaryLabel("right")}`;
+
+  hudDriftKeyLabelEl.textContent = `甩尾集氣（${driftLbl} / B）`;
+  hudNitroKeyLabelEl.textContent = `氮氣加速（${nitroLbl} / Y）`;
+  const muted = sound.isMuted() || sound.getVolume() <= 0.01;
+  btnHudMute.textContent = muted ? `🔇 已靜音 [${muteLbl}]` : `🔊 音效 [${muteLbl}]`;
+
+  quickKeysStripEl.innerHTML = `
+    <span><kbd>${escapeHtml(steerPair)}</kbd> 駕駛</span>
+    <span><kbd class="k-gold">${escapeHtml(driftLbl)}</kbd> 甩尾</span>
+    <span><kbd class="k-nitro">${escapeHtml(nitroLbl)}</kbd> 氮氣</span>
+    <span><kbd>${escapeHtml(restartLbl)}</kbd> 重開</span>
+  `;
+}
+
+function renderKeybindsModal(): void {
+  kbListEl.innerHTML = KEY_ACTION_META.map((meta) => {
+    const [k0, k1] = keybinds.bindings[meta.key];
+    const listen0 = capturingKeyTarget?.action === meta.key && capturingKeyTarget?.slot === 0;
+    const listen1 = capturingKeyTarget?.action === meta.key && capturingKeyTarget?.slot === 1;
+    return `
+      <div class="kb-row">
+        <div>
+          <div class="kb-name">${meta.label}</div>
+          <div class="kb-desc">${meta.desc}</div>
+        </div>
+        <button type="button" class="kb-slot-btn ${listen0 ? "listening" : !k0 ? "empty" : ""}" data-kb-action="${meta.key}" data-kb-slot="0">
+          ${listen0 ? "請按鍵盤..." : `主：${escapeHtml(formatKeyCode(k0))}`}
+        </button>
+        <button type="button" class="kb-slot-btn ${listen1 ? "listening" : !k1 ? "empty" : ""}" data-kb-action="${meta.key}" data-kb-slot="1">
+          ${listen1 ? "請按鍵盤..." : `副：${escapeHtml(formatKeyCode(k1))}`}
+        </button>
+      </div>
+    `;
+  }).join("");
+
+  kbListEl.querySelectorAll<HTMLButtonElement>("[data-kb-action]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sound.playUiClick();
+      const action = btn.dataset.kbAction as KeyAction;
+      const slot = (Number(btn.dataset.kbSlot) === 1 ? 1 : 0) as 0 | 1;
+      if (capturingKeyTarget?.action === action && capturingKeyTarget?.slot === slot) {
+        capturingKeyTarget = null;
+      } else {
+        capturingKeyTarget = { action, slot };
+      }
+      renderKeybindsModal();
+    });
+  });
+}
+
+function openKeybindsModal(): void {
+  sound.unlock();
+  sound.playUiClick();
+  clearKeys();
+  capturingKeyTarget = null;
+  keybindsModalOpen = true;
+  keybindsModalEl.style.display = "flex";
+  renderKeybindsModal();
+}
+
+function closeKeybindsModal(): void {
+  sound.playUiClick();
+  capturingKeyTarget = null;
+  keybindsModalOpen = false;
+  keybindsModalEl.style.display = "none";
+}
+
+btnOpenKeybinds.addEventListener("click", openKeybindsModal);
+btnOpenKeybindsInline.addEventListener("click", openKeybindsModal);
+btnKbClose.addEventListener("click", closeKeybindsModal);
+keybindsModalEl.addEventListener("click", (e) => {
+  if (e.target === keybindsModalEl) closeKeybindsModal();
+});
+keybindsModalEl.querySelectorAll<HTMLButtonElement>("[data-kbpreset]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    sound.playUiClick();
+    capturingKeyTarget = null;
+    keybinds.applyPreset(btn.dataset.kbpreset as KeyPresetId);
+    renderKeybindsModal();
+    syncKeybindLabels();
+  });
+});
+
+syncKeybindLabels();
 
 function isTypingInInput(e: KeyboardEvent): boolean {
   const target = e.target as HTMLElement | null;
@@ -395,33 +516,60 @@ function isTypingInInput(e: KeyboardEvent): boolean {
 window.addEventListener(
   "keydown",
   (e) => {
-    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
-      if (!isTypingInInput(e)) e.preventDefault();
-    }
-    if (isTypingInInput(e)) return;
-
-    if (e.code === "KeyM" && !e.repeat) {
-      handleToggleMute();
+    if (capturingKeyTarget) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.code === "Escape") {
+        capturingKeyTarget = null;
+        renderKeybindsModal();
+        return;
+      }
+      if ((e.code === "Backspace" || e.code === "Delete") && capturingKeyTarget.slot === 1) {
+        keybinds.clearSlot(capturingKeyTarget.action, 1);
+      } else {
+        keybinds.setBinding(capturingKeyTarget.action, capturingKeyTarget.slot, e.code);
+      }
+      sound.playUpgradeWrench();
+      capturingKeyTarget = null;
+      renderKeybindsModal();
+      syncKeybindLabels();
       return;
     }
 
-    if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = true;
-    if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = true;
-    if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = true;
-    if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = true;
-    if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.drift = true;
-    if (e.code === "KeyE" || e.code === "KeyN" || e.code === "KeyX") keys.nitro = true;
+    if (e.code === "Escape" && keybindsModalOpen) {
+      closeKeybindsModal();
+      return;
+    }
+
+    if (keybinds.shouldPreventDefault(e.code) && !isTypingInInput(e)) {
+      e.preventDefault();
+    }
+    if (isTypingInInput(e) || keybindsModalOpen) return;
+
+    if (!e.repeat && keybinds.matches("mute", e.code)) {
+      handleToggleMute();
+      syncKeybindLabels();
+      return;
+    }
+
+    if (!e.repeat && keybinds.matches("restart", e.code)) {
+      if (raceState === "racing" || raceState === "countdown" || raceState === "finished") {
+        if (gameMode === "ai") {
+          startSinglePlayerRace();
+        } else if (gameMode === "mp" && mp.active && mp.isHost && raceState === "finished") {
+          mp.hostStartRace(selectedMapId, selectedSpeedPreset);
+        }
+        return;
+      }
+    }
+
+    heldKeyCodes.add(e.code);
   },
   { passive: false }
 );
 
 window.addEventListener("keyup", (e) => {
-  if (e.code === "ArrowUp" || e.code === "KeyW") keys.up = false;
-  if (e.code === "ArrowDown" || e.code === "KeyS") keys.down = false;
-  if (e.code === "ArrowLeft" || e.code === "KeyA") keys.left = false;
-  if (e.code === "ArrowRight" || e.code === "KeyD") keys.right = false;
-  if (e.code === "Space" || e.code === "ShiftLeft" || e.code === "ShiftRight") keys.drift = false;
-  if (e.code === "KeyE" || e.code === "KeyN" || e.code === "KeyX") keys.nitro = false;
+  heldKeyCodes.delete(e.code);
 });
 
 window.addEventListener("blur", clearKeys);
@@ -499,9 +647,14 @@ function getStartSlotTransform(track: TrackData, slotIndex: number, totalCount: 
   };
 }
 
-function createAiVisualMods(index: number, themeCss: string): CarModConfig {
+function createAiMods(
+  index: number,
+  themeCss: string,
+  difficulty: DifficultyId,
+  playerMods: CarModConfig
+): CarModConfig {
   const mods = createDefaultCarMods();
-  const spoilers: SpoilerId[] = ["stock", "gt", "ducktail", "stock"];
+  const spoilers: SpoilerId[] = ["stock", "gt", "ducktail", "gt"];
   const kits: BodyKitId[] = ["stock", "street", "widebody", "street"];
   const rims: RimStyleId[] = ["five", "mesh", "aero"];
   const exhausts: ExhaustId[] = ["dual", "quad", "center"];
@@ -511,6 +664,21 @@ function createAiVisualMods(index: number, themeCss: string): CarModConfig {
   mods.visual.rimColor = themeCss;
   mods.visual.exhaust = exhausts[index % exhausts.length];
   mods.visual.underglow = index % 3 === 0 ? "cyan" : "none";
+
+  // 依玩家改裝等級與所選難度同步強化電腦車性能（車神難度一律接近或達到全滿 Lv.3！）
+  const diff = DIFFICULTY_PRESETS[difficulty] ?? DIFFICULTY_PRESETS.normal;
+  const p = playerMods.perf;
+  const minFloor = difficulty === "pro" ? 3 : difficulty === "hard" ? 2 : difficulty === "normal" ? 1 : 0;
+  const scaleLv = (playerLv: number) =>
+    clamp(Math.max(minFloor, Math.round(playerLv * diff.modScale)), 0, 3);
+
+  mods.perf = {
+    engine: scaleLv(p.engine),
+    drift: scaleLv(p.drift),
+    tires: scaleLv(p.tires),
+    nitro: scaleLv(p.nitro),
+    weight: scaleLv(p.weight)
+  };
   return mods;
 }
 
@@ -920,8 +1088,9 @@ function startSinglePlayerRace(): void {
       racers.push(me);
       localRacer = me;
     } else {
-      const spread = aiCount > 1 ? ((aiCount - 1 - aiCreated) / (aiCount - 1) - 0.5) * 0.14 : 0;
-      const aiRatio = clamp(diffPreset.aiRatio + spread, 0.58, 1.04);
+      // 前排對手節奏更緊湊、實力強勁，避免電腦掉隊過遠
+      const spread = aiCount > 1 ? ((aiCount - 1 - aiCreated) / (aiCount - 1) - 0.35) * 0.08 : 0.02;
+      const aiRatio = clamp(diffPreset.aiRatio + spread, 0.72, 1.15);
       const aiVehicle = VEHICLE_DEFS[(aiCreated + 1) % VEHICLE_DEFS.length].id;
       const aiTheme = AI_PAINTS[aiCreated % AI_PAINTS.length];
       const bot = createRacerEntity({
@@ -930,7 +1099,7 @@ function startSinglePlayerRace(): void {
         type: "ai",
         vehicleId: aiVehicle,
         theme: aiTheme,
-        mods: createAiVisualMods(aiCreated, aiTheme.css),
+        mods: createAiMods(aiCreated, aiTheme.css, activeDifficulty, selectedMods),
         slotIndex: slot,
         totalCount,
         aiSpeedScale: aiRatio
@@ -1981,7 +2150,7 @@ btnGpInvertSteer.addEventListener("click", () => {
 });
 
 function handleGamepadMenuInput(gp: GamepadFrameState): void {
-  if (!gp.connected || gamepadModalOpen) return;
+  if (!gp.connected || gamepadModalOpen || keybindsModalOpen) return;
 
   if (gp.tabPrev || gp.tabNext) {
     sound.unlock();
@@ -2160,8 +2329,9 @@ function animate(now: number): void {
     }
 
     if (localRacer) {
+      const kb = getKeyboardState();
       const touchCd = touchControls.getInput(true);
-      const revving = keys.up || gp.throttle > 0.15 || touchCd.throttle > 0.15;
+      const revving = kb.up || gp.throttle > 0.15 || touchCd.throttle > 0.15;
       sound.updateContinuous({
         active: true,
         speedRatio: 0,
@@ -2196,18 +2366,19 @@ function animate(now: number): void {
       sound: physicsSoundCallbacks
     };
 
+    const kb = getKeyboardState();
     const touchIn = touchControls.getInput(false);
-    const kbSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+    const kbSteer = (kb.left ? 1 : 0) - (kb.right ? 1 : 0);
     const mergedSteer =
       Math.abs(touchIn.steer) > 0.01
         ? touchIn.steer
         : Math.abs(gp.steer) > 0.01
           ? gp.steer
           : kbSteer;
-    const mergedThrottle = Math.max(keys.up ? 1 : 0, gp.throttle, touchIn.throttle);
-    const mergedBrake = Math.max(keys.down ? 1 : 0, gp.brake, touchIn.brake);
-    const mergedDrift = keys.drift || gp.drift || touchIn.drift;
-    const mergedNitro = keys.nitro || gp.nitro || touchIn.nitro;
+    const mergedThrottle = Math.max(kb.up ? 1 : 0, gp.throttle, touchIn.throttle);
+    const mergedBrake = Math.max(kb.down ? 1 : 0, gp.brake, touchIn.brake);
+    const mergedDrift = kb.drift || gp.drift || touchIn.drift;
+    const mergedNitro = kb.nitro || gp.nitro || touchIn.nitro;
 
     if (localRacer) {
       if (gp.connected && (gp.throttle > 0.1 || gp.drift || gp.nitro)) {
@@ -2260,8 +2431,16 @@ function animate(now: number): void {
     if (gameMode === "ai") {
       for (const r of racers) {
         if (r.type !== "ai") continue;
-        const aiInput = computeAiInput(currentTrack, r, dt, activeDifficulty, activeSpeedPreset);
-        const aiFinishedNow = stepRacerPhysics(r, aiInput, dt, r.aiSpeedScale, physicsCtx);
+        const aiRes = computeAiInput(
+          currentTrack,
+          r,
+          dt,
+          activeDifficulty,
+          activeSpeedPreset,
+          racers,
+          localRacer
+        );
+        const aiFinishedNow = stepRacerPhysics(r, aiRes.input, dt, aiRes.dynamicSpeedScale, physicsCtx);
         if (aiFinishedNow && !firstFinisherAnnounced && localRacer && !localRacer.finished) {
           firstFinisherAnnounced = true;
           showTempBanner(`${r.name} 率先衝線！繼續跑完看你的最終名次！`, 3.5);
@@ -2328,8 +2507,16 @@ function animate(now: number): void {
       for (const r of racers) {
         if (r.type !== "ai") continue;
         if (!r.finished) {
-          const aiInput = computeAiInput(currentTrack, r, dt, activeDifficulty, activeSpeedPreset);
-          if (stepRacerPhysics(r, aiInput, dt, r.aiSpeedScale, physicsCtx)) anyAiUpdated = true;
+          const aiRes = computeAiInput(
+            currentTrack,
+            r,
+            dt,
+            activeDifficulty,
+            activeSpeedPreset,
+            racers,
+            localRacer
+          );
+          if (stepRacerPhysics(r, aiRes.input, dt, aiRes.dynamicSpeedScale, physicsCtx)) anyAiUpdated = true;
         } else {
           stepRacerPhysics(
             r,

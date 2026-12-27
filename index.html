@@ -49,7 +49,7 @@
 
       <div class="sub-meter">
         <div class="sub-meter-head">
-          <span>甩尾集氣（空白鍵 / B）</span>
+          <span id="hud-drift-key-label">甩尾集氣（空白鍵 / B）</span>
           <span id="drift-status-badge" class="badge-muted">待命</span>
         </div>
         <div class="meter-track slim"><div id="drift-bar-fill"></div></div>
@@ -57,7 +57,7 @@
 
       <div class="sub-meter">
         <div class="sub-meter-head">
-          <span>氮氣加速（E / Y）</span>
+          <span id="hud-nitro-key-label">氮氣加速（E / Y）</span>
           <span id="nitro-status-badge" class="badge-nitro">60%</span>
         </div>
         <div class="meter-track"><div id="nitro-bar-fill"></div></div>
@@ -107,7 +107,7 @@
         <div class="brand-mark">AERO<span>GT</span></div>
         <div class="brand-sub">
           <div class="brand-zh">天際賽車</div>
-          <div class="brand-meta">MOBILE · GAMEPAD · V9</div>
+          <div class="brand-meta">PRO AI · KEYBINDS · V10</div>
         </div>
       </div>
 
@@ -120,6 +120,10 @@
       </nav>
 
       <div class="topbar-right">
+        <button id="btn-open-keybinds" class="gamepad-pill" type="button" title="自訂鍵盤駕駛與快捷鍵">
+          <span class="gp-icon">⌨️</span>
+          <span>快捷鍵</span>
+        </button>
         <button id="btn-touch-mode" class="gamepad-pill touch-pill" type="button" title="切換手機／平板觸控按鈕顯示模式（自動／強制開啟／關閉）">
           <span class="gp-icon">📱</span>
           <span id="touch-mode-text">觸控：自動</span>
@@ -161,11 +165,12 @@
         </div>
 
         <div class="control-group">
-          <div class="group-label">電腦難度</div>
+          <div class="group-label">電腦難度（會依你的改裝等級同步強化）</div>
           <div id="diff-pills" class="seg-group">
             <button class="seg-btn" type="button" data-diff="easy">簡單</button>
             <button class="seg-btn selected" type="button" data-diff="normal">普通</button>
             <button class="seg-btn" type="button" data-diff="hard">困難</button>
+            <button class="seg-btn pro-tier" type="button" data-diff="pro">🔥 車神</button>
           </div>
         </div>
 
@@ -187,11 +192,11 @@
           </div>
         </div>
 
-        <div class="quick-keys">
+        <div id="quick-keys-strip" class="quick-keys">
           <span><kbd>WASD</kbd>／<kbd>方向鍵</kbd> 駕駛</span>
           <span><kbd class="k-gold">空白鍵</kbd> 甩尾</span>
           <span><kbd class="k-nitro">E</kbd>/<kbd class="k-nitro">N</kbd> 氮氣</span>
-          <span><kbd class="k-gp">🎮 手把</kbd> 即插即玩</span>
+          <span><kbd>R</kbd> 重開</span>
         </div>
 
         <button id="btn-start-ai" class="cta-launch" type="button">
@@ -319,6 +324,9 @@
           • 支援手機／平板多點觸控，以及 <strong>Steam 手把（含 USB/接收器直連與 LG/RG 背鍵）、Steam Deck</strong>、Xbox、PS、Switch 手把！<br />
           • 依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝；所有改裝與手把設定會自動存檔。
         </p>
+        <button id="btn-open-keybinds-inline" class="action-btn accent gp-open-inline-btn" type="button">
+          ⌨️ 自訂鍵盤快捷鍵（加速／甩尾／氮氣／重開）
+        </button>
         <button id="btn-open-gp-modal" class="action-btn primary gp-open-inline-btn" type="button">
           🎮 開啟手把連接測試 ／ 自訂按鍵設定
         </button>
@@ -452,6 +460,31 @@
           <button id="btn-gp-invert-steer" class="seg-btn" type="button">轉向方向：標準</button>
         </div>
       </div>
+    </div>
+  </div>
+
+  <!-- ===================== 鍵盤快捷鍵自訂視窗 ===================== -->
+  <div id="keybinds-modal" class="result-overlay" style="display: none;">
+    <div class="kb-modal-card">
+      <div class="gp-modal-head">
+        <div>
+          <div class="pane-kicker">CUSTOM KEYBOARD SHORTCUTS</div>
+          <h2 class="pane-title" style="margin-bottom: 0;">⌨️ 自訂鍵盤快捷鍵</h2>
+        </div>
+        <button id="btn-kb-close" class="gp-close-btn" type="button">關閉 ✕</button>
+      </div>
+
+      <div class="kb-hint">
+        點選任一「主按鍵」或「副按鍵」後直接按下鍵盤即可改鍵（按 <strong>ESC</strong> 取消、按 <strong>Backspace</strong> 可清除副鍵），設定會自動存檔。
+      </div>
+
+      <div class="kb-preset-row">
+        <button class="mini-btn primary" type="button" data-kbpreset="default">預設（方向鍵＋WASD）</button>
+        <button class="mini-btn" type="button" data-kbpreset="wasd_jk">WASD ＋ J 甩尾 / K 氮氣</button>
+        <button class="mini-btn" type="button" data-kbpreset="arrows_zx">方向鍵 ＋ Z 甩尾 / X 氮氣</button>
+      </div>
+
+      <div id="kb-list" class="kb-list"></div>
     </div>
   </div>
 

@@ -1,6 +1,6 @@
 import * as THREE from "three";
 
-export type DifficultyId = "easy" | "normal" | "hard";
+export type DifficultyId = "easy" | "normal" | "hard" | "pro";
 export type SpeedPresetId = "chill" | "standard" | "fast";
 export type VehicleId = "formula" | "supercar" | "rally" | "proto";
 export type MapId = "silver" | "coastal" | "alpine" | "neoncity" | "canyon" | "skyring";

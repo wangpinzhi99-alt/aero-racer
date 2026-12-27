@@ -1,9 +1,20 @@
 import type { DifficultyId, MapDef, MapId, PaintTheme, SpeedPresetId, VehicleDef, VehicleId } from "./types";
 
-export const DIFFICULTY_PRESETS: Record<DifficultyId, { label: string; aiRatio: number; cornerFactor: number }> = {
-  easy:   { label: "簡單", aiRatio: 0.72, cornerFactor: 0.90 },
-  normal: { label: "普通", aiRatio: 0.85, cornerFactor: 0.96 },
-  hard:   { label: "困難", aiRatio: 0.96, cornerFactor: 1.02 }
+export interface DifficultyPreset {
+  label: string;
+  aiRatio: number;
+  cornerFactor: number;
+  modScale: number;      // 依玩家車庫改裝等級同步升級電腦性能的比例
+  nitroThreshold: number;
+  catchupBonus: number;
+  driftSkill: number;    // 0..1 甩尾集氣與出彎加速技巧
+}
+
+export const DIFFICULTY_PRESETS: Record<DifficultyId, DifficultyPreset> = {
+  easy:   { label: "簡單", aiRatio: 0.80, cornerFactor: 0.90, modScale: 0.25, nitroThreshold: 78, catchupBonus: 0.03, driftSkill: 0.35 },
+  normal: { label: "普通", aiRatio: 0.94, cornerFactor: 0.99, modScale: 0.65, nitroThreshold: 50, catchupBonus: 0.06, driftSkill: 0.68 },
+  hard:   { label: "困難", aiRatio: 1.03, cornerFactor: 1.06, modScale: 1.00, nitroThreshold: 32, catchupBonus: 0.08, driftSkill: 0.90 },
+  pro:    { label: "車神", aiRatio: 1.09, cornerFactor: 1.12, modScale: 1.25, nitroThreshold: 20, catchupBonus: 0.10, driftSkill: 1.00 }
 };
 
 export const SPEED_PRESETS: Record<SpeedPresetId, { label: string; speedMult: number; accelMult: number }> = {

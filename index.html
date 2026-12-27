@@ -2,7 +2,10 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0b1426" />
   <title>AERO GT 天際賽車 — 3D 未來科技甩尾賽車</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1426'/%3E%3Crect x='20' y='10' width='24' height='44' rx='8' fill='%2338bdf8'/%3E%3Crect x='13' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='16' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='13' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='44' y='38' width='7' height='12' rx='3' fill='%23f8fafc'/%3E%3Crect x='25' y='22' width='14' height='16' rx='4' fill='%230f172a'/%3E%3C/svg%3E" />
 </head>
@@ -60,6 +63,35 @@
         <div class="meter-track"><div id="nitro-bar-fill"></div></div>
       </div>
     </div>
+
+    <!-- ===================== 手機／平板多點觸控駕駛面板 ===================== -->
+    <div id="touch-controls" class="touch-controls" style="display: none;">
+      <div class="touch-left">
+        <button id="btn-touch-steer-style" class="touch-mini-toggle" type="button">轉向：按鍵</button>
+        <div id="touch-steer-pad" class="touch-steer-pad" aria-label="左右轉向控制區">
+          <div class="touch-steer-buttons">
+            <div id="touch-steer-left" class="touch-steer-key">◀</div>
+            <div id="touch-steer-right" class="touch-steer-key">▶</div>
+          </div>
+          <div id="touch-slider-track" class="touch-slider-track">
+            <div class="touch-slider-center"></div>
+            <div id="touch-slider-knob" class="touch-slider-knob">◀ ▶</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="touch-right">
+        <button id="btn-touch-autogas" class="touch-mini-toggle" type="button">自動油門：關</button>
+        <div class="touch-skills-row">
+          <div id="touch-btn-drift" class="touch-action-btn touch-drift">甩尾<small>DRIFT</small></div>
+          <div id="touch-btn-nitro" class="touch-action-btn touch-nitro">氮氣<small>NITRO</small></div>
+        </div>
+        <div class="touch-pedals-row">
+          <div id="touch-btn-brake" class="touch-pedal-btn touch-brake">煞車<small>倒車</small></div>
+          <div id="touch-btn-gas" class="touch-pedal-btn touch-gas">油門<small>加速</small></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- ===================== 倒數 3 秒 ===================== -->
@@ -75,7 +107,7 @@
         <div class="brand-mark">AERO<span>GT</span></div>
         <div class="brand-sub">
           <div class="brand-zh">天際賽車</div>
-          <div class="brand-meta">GAMEPAD &amp; TUNING · V8</div>
+          <div class="brand-meta">MOBILE · GAMEPAD · V9</div>
         </div>
       </div>
 
@@ -88,10 +120,15 @@
       </nav>
 
       <div class="topbar-right">
+        <button id="btn-touch-mode" class="gamepad-pill touch-pill" type="button" title="切換手機／平板觸控按鈕顯示模式（自動／強制開啟／關閉）">
+          <span class="gp-icon">📱</span>
+          <span id="touch-mode-text">觸控：自動</span>
+        </button>
         <button id="gamepad-pill" class="gamepad-pill" type="button" title="點擊開啟手把連接、測試與自訂按鍵設定">
           <span class="gp-icon">🎮</span>
           <span id="gamepad-pill-text">連接手把</span>
         </button>
+        <button id="btn-fullscreen" class="audio-icon-btn fs-btn" type="button" title="切換全螢幕（平板／手機橫向遊玩更爽）" aria-label="切換全螢幕">⛶</button>
         <div class="audio-pill" title="調整遊戲音效音量或按 M 靜音">
           <button id="btn-audio-mute" class="audio-icon-btn" type="button" aria-label="切換靜音">🔊</button>
           <input id="audio-volume-slider" class="audio-slider" type="range" min="0" max="100" value="65" aria-label="主音量" />
@@ -273,9 +310,13 @@
             <div class="manual-keys"><kbd class="k-gp">LB / RB</kbd> <kbd class="k-gp">右搖桿</kbd> <kbd class="k-gp">Start</kbd> ／ <kbd>M</kbd></div>
             <div><strong>手把選單導覽與快捷</strong><br /><span>選單可用 LB/RB 換頁、十字鍵＋A 選取、右搖桿 360° 賞車、RT 催油門、Start 直接開賽、Select 或 M 靜音。</span></div>
           </div>
+          <div class="manual-item">
+            <div class="manual-keys"><kbd class="k-gold">📱 手機 ／ 平板多點觸控</kbd></div>
+            <div><strong>專為觸控螢幕打造</strong><br /><span>左邊支援「滑動左右鍵」（免抬指左右滑即可鐘擺連甩！）與「類比方向滑桿」一鍵切換；右邊獨立油門／煞車／甩尾／氮氣踏板，還可開啟「自動油門」更輕鬆！</span></div>
+          </div>
         </div>
         <p class="manual-footnote">
-          • 支援 Xbox / PlayStation DualSense / Switch Pro 等標準藍牙或 USB 手把（插上後按任意鍵自動連線）。<br />
+          • 支援手機、平板觸控與 Xbox / PS / Switch 藍牙・USB 手把；建議手機橫放＋按右上角 ⛶ 全螢幕獲得最佳視野！<br />
           • 依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝；所有改裝會自動存檔。
         </p>
         <button id="btn-open-gp-modal" class="action-btn primary gp-open-inline-btn" type="button">

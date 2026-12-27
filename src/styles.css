@@ -1688,26 +1688,483 @@ kbd.k-gp {
   color: #7dd3fc;
 }
 
-@media (max-width: 900px) {
-  .menu-topbar {
-    flex-wrap: wrap;
-    padding: 10px 14px;
-  }
+/* ============================================================================
+   手機與平板多點觸控駕駛面板（防誤捲動、支援安全區、滑動連甩＋類比滑桿）
+   ============================================================================ */
+#game-canvas-wrap,
+.touch-controls {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.fs-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.82);
+  border: 1.5px solid rgba(148, 163, 184, 0.38);
+  font-size: 16px;
+}
+
+.fs-btn:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.touch-pill.active {
+  background: rgba(14, 116, 144, 0.72);
+  border-color: var(--cyan);
+  color: #ffffff;
+}
+
+.touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+}
+
+.touch-left {
+  pointer-events: auto;
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.touch-right {
+  pointer-events: auto;
+  position: absolute;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.touch-mini-toggle {
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: rgba(9, 17, 34, 0.78);
+  color: #e0f2fe;
+  border-radius: 999px;
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 900;
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+}
+
+.touch-mini-toggle.active {
+  border-color: #34d399;
+  background: rgba(6, 78, 59, 0.85);
+  color: #d1fae5;
+}
+
+.touch-steer-pad {
+  width: clamp(190px, 28vw, 250px);
+  height: clamp(82px, 14vh, 102px);
+  border-radius: 18px;
+  background: rgba(9, 17, 34, 0.56);
+  border: 2px solid rgba(56, 189, 248, 0.48);
+  backdrop-filter: blur(8px);
+  padding: 7px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 28px rgba(4, 10, 24, 0.45);
+}
+
+.touch-steer-buttons {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.touch-steer-key {
+  border-radius: 13px;
+  background: rgba(30, 58, 95, 0.65);
+  border: 2px solid rgba(125, 211, 252, 0.45);
+  color: #f8fafc;
+  font-size: 30px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.06s ease, background 0.08s ease;
+}
+
+.touch-steer-key.pressed {
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  border-color: var(--gold);
+  color: #ffffff;
+  transform: scale(0.95);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.65);
+}
+
+.touch-slider-track {
+  display: none;
+  position: relative;
+  width: 100%;
+  height: 54px;
+  border-radius: 999px;
+  background: rgba(15, 28, 52, 0.82);
+  border: 2px solid rgba(56, 189, 248, 0.45);
+}
+
+.touch-slider-center {
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  bottom: 10px;
+  width: 2px;
+  margin-left: -1px;
+  background: rgba(148, 163, 184, 0.5);
+}
+
+.touch-slider-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 62px;
+  height: 46px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #38bdf8, #0284c7);
+  border: 2px solid var(--gold);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 16px rgba(56, 189, 248, 0.6);
+}
+
+.touch-controls.steer-mode-slider .touch-steer-buttons {
+  display: none;
+}
+
+.touch-controls.steer-mode-slider .touch-slider-track {
+  display: block;
+}
+
+.touch-skills-row {
+  display: flex;
+  gap: 10px;
+}
+
+.touch-action-btn {
+  width: clamp(78px, 12vw, 96px);
+  height: clamp(58px, 10vh, 72px);
+  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 900;
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 22px rgba(4, 10, 24, 0.45);
+  transition: transform 0.06s ease, filter 0.08s ease;
+}
+
+.touch-action-btn small,
+.touch-pedal-btn small {
+  font-size: 11px;
+  font-weight: 800;
+  opacity: 0.88;
+  letter-spacing: 0.06em;
+}
+
+.touch-drift {
+  background: rgba(202, 138, 4, 0.68);
+  border: 2px solid rgba(253, 224, 71, 0.8);
+}
+
+.touch-drift.pressed {
+  background: linear-gradient(135deg, #fde047, #f59e0b);
+  color: #0b1426;
+  transform: scale(0.94);
+  box-shadow: 0 0 22px rgba(253, 224, 71, 0.8);
+}
+
+.touch-nitro {
+  background: rgba(126, 34, 206, 0.68);
+  border: 2px solid rgba(192, 132, 252, 0.82);
+}
+
+.touch-nitro.pressed {
+  background: linear-gradient(135deg, #c084fc, #7c3aed);
+  transform: scale(0.94);
+  box-shadow: 0 0 22px rgba(192, 132, 252, 0.85);
+}
+
+.touch-pedals-row {
+  display: flex;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.touch-pedal-btn {
+  border-radius: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 19px;
+  font-weight: 900;
+  color: #ffffff;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 10px 26px rgba(4, 10, 24, 0.48);
+  transition: transform 0.06s ease;
+}
+
+.touch-brake {
+  width: clamp(76px, 11.5vw, 94px);
+  height: clamp(72px, 13vh, 92px);
+  background: rgba(185, 28, 28, 0.68);
+  border: 2px solid rgba(252, 165, 165, 0.72);
+}
+
+.touch-brake.pressed {
+  background: linear-gradient(135deg, #ef4444, #b91c1c);
+  transform: scale(0.94);
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.78);
+}
+
+.touch-gas {
+  width: clamp(86px, 13vw, 106px);
+  height: clamp(92px, 16vh, 114px);
+  background: rgba(2, 132, 199, 0.72);
+  border: 2px solid rgba(56, 189, 248, 0.88);
+}
+
+.touch-gas.auto-on {
+  background: rgba(5, 150, 105, 0.72);
+  border-color: #34d399;
+}
+
+.touch-gas.pressed {
+  background: linear-gradient(135deg, #34d399, #0ea5e9);
+  border-color: var(--gold);
+  transform: scale(0.94);
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.85);
+}
+
+/* 當觸控面板啟動時：自動把時速／集氣表移到正上方精簡橫條，徹底避免被左右大拇指擋住！ */
+body.touch-active #hud-bottom-left {
+  display: none;
+}
+
+body.touch-active #hud-bottom-right {
+  bottom: auto;
+  right: auto;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 190px;
+  max-width: 240px;
+  padding: 8px 14px;
+  text-align: center;
+}
+
+body.touch-active #hud-bottom-right .hud-label {
+  display: none;
+}
+
+body.touch-active #hud-bottom-right .hud-value {
+  font-size: 26px;
+}
+
+body.touch-active #hud-bottom-right .meter-track {
+  margin-top: 4px;
+  height: 7px;
+}
+
+body.touch-active #hud-bottom-right .sub-meter {
+  margin-top: 5px;
+  padding-top: 4px;
+}
+
+body.touch-active #hud-bottom-right .sub-meter-head {
+  font-size: 11px;
+}
+
+body.touch-active #hud-banners {
+  top: 126px;
+}
+
+/* ============================================================================
+   平板與手機響應式版面（直向＋橫向全面適配）
+   ============================================================================ */
+@media (max-width: 1080px) {
   .topbar-pill {
     display: none;
   }
+  .menu-topbar {
+    gap: 10px;
+    padding: 10px 14px;
+  }
+  .nav-tab {
+    font-size: 15px;
+    padding: 8px 13px;
+  }
+}
+
+@media (max-width: 900px) {
+  .menu-topbar {
+    flex-wrap: wrap;
+    padding: max(8px, env(safe-area-inset-top)) 12px 8px;
+  }
+  .brand-mark {
+    font-size: 20px;
+    padding: 3px 10px;
+  }
+  .brand-zh {
+    font-size: 17px;
+  }
+  .brand-meta {
+    font-size: 10px;
+  }
+  .topbar-right {
+    margin-left: auto;
+    gap: 6px;
+  }
+  .audio-slider {
+    width: 52px;
+  }
+  .gamepad-pill {
+    padding: 6px 10px;
+    font-size: 12px;
+  }
   .menu-nav {
+    order: 3;
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
   .menu-dock {
-    margin: 12px auto;
-    max-height: calc(100vh - 135px);
+    width: min(440px, calc(100vw - 20px));
+    margin: 10px auto;
+    max-height: calc(100vh - 138px);
+    padding: 16px 15px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pane-title {
+    font-size: 22px;
+    margin-bottom: 12px;
   }
   .showroom-spotlight {
     display: none;
   }
   #hud-bottom-left {
     display: none;
+  }
+  #hud-top-left {
+    top: max(10px, env(safe-area-inset-top));
+    left: max(10px, env(safe-area-inset-left));
+    padding: 8px 13px;
+    gap: 12px;
+  }
+  #hud-top-right {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    padding: 8px 13px;
+  }
+  .hud-label {
+    font-size: 11px;
+  }
+  .hud-value {
+    font-size: 24px;
+  }
+  .hud-divider {
+    height: 30px;
+  }
+}
+
+@media (max-width: 640px) {
+  .audio-slider {
+    display: none;
+  }
+  .gp-bind-grid,
+  .gp-tune-grid {
+    grid-template-columns: 1fr;
+  }
+  .gp-modal-card,
+  .result-card {
+    padding: 18px 16px;
+  }
+  .result-table {
+    font-size: 14px;
+  }
+  .result-table th,
+  .result-table td {
+    padding: 8px 8px;
+  }
+  body.touch-active #hud-bottom-right {
+    min-width: 150px;
+    max-width: 178px;
+    padding: 6px 10px;
+  }
+  body.touch-active #hud-bottom-right .hud-value {
+    font-size: 21px;
+  }
+  body.touch-active #hud-bottom-right .sub-meter-head span:first-child {
+    display: none;
+  }
+}
+
+/* 手機橫向超緊湊最佳化（高度 <= 500px，例如 iPhone / Android 橫向遊玩） */
+@media (max-height: 500px) {
+  .menu-topbar {
+    padding: 6px 12px;
+    gap: 8px;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .menu-nav {
+    order: 0;
+    width: auto;
+  }
+  .menu-dock {
+    margin: 6px 0 6px 14px;
+    max-height: calc(100vh - 66px);
+    width: min(365px, 52vw);
+    padding: 12px 14px;
+  }
+  .touch-steer-pad {
+    width: 184px;
+    height: 76px;
+  }
+  .touch-action-btn {
+    width: 74px;
+    height: 52px;
+    font-size: 15px;
+  }
+  .touch-brake {
+    width: 74px;
+    height: 66px;
+    font-size: 16px;
+  }
+  .touch-gas {
+    width: 84px;
+    height: 82px;
+    font-size: 17px;
+  }
+  body.touch-active #hud-top-left,
+  body.touch-active #hud-top-right {
+    padding: 6px 10px;
+  }
+  body.touch-active #hud-top-left .hud-value,
+  body.touch-active #hud-top-right .hud-value {
+    font-size: 20px;
   }
 }

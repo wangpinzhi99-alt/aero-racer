@@ -74,6 +74,7 @@ import type {
   UnderglowId,
   VehicleId
 } from "./types";
+import { TouchControlsManager, isTouchCapableDevice } from "./touch";
 import { clamp, escapeHtml, formatTime, lerpAngle } from "./utils";
 import { createRaceCarMesh } from "./vehicles";
 
@@ -199,10 +200,68 @@ audioVolumeSlider.addEventListener("input", () => {
 });
 syncAudioUi();
 
-// 首次互動自動解鎖瀏覽器 AudioContext
+// 首次互動自動解鎖瀏覽器 AudioContext（相容 iOS Safari 與 Android Chrome）
 const unlockOnce = () => sound.unlock();
 window.addEventListener("pointerdown", unlockOnce, { passive: true });
+window.addEventListener("touchstart", unlockOnce, { passive: true });
 window.addEventListener("keydown", unlockOnce, { passive: true });
+
+// ============================================================================
+// 手機／平板多點觸控與全螢幕支援
+// ============================================================================
+const btnTouchMode = byId<HTMLButtonElement>("btn-touch-mode");
+const touchModeTextEl = byId<HTMLSpanElement>("touch-mode-text");
+const btnFullscreen = byId<HTMLButtonElement>("btn-fullscreen");
+
+const touchControls = new TouchControlsManager(
+  {
+    root: byId<HTMLDivElement>("touch-controls"),
+    steerPad: byId<HTMLDivElement>("touch-steer-pad"),
+    btnSteerLeft: byId<HTMLDivElement>("touch-steer-left"),
+    btnSteerRight: byId<HTMLDivElement>("touch-steer-right"),
+    sliderTrack: byId<HTMLDivElement>("touch-slider-track"),
+    sliderKnob: byId<HTMLDivElement>("touch-slider-knob"),
+    btnGas: byId<HTMLDivElement>("touch-btn-gas"),
+    btnBrake: byId<HTMLDivElement>("touch-btn-brake"),
+    btnDrift: byId<HTMLDivElement>("touch-btn-drift"),
+    btnNitro: byId<HTMLDivElement>("touch-btn-nitro"),
+    btnToggleStyle: byId<HTMLButtonElement>("btn-touch-steer-style"),
+    btnToggleAutoGas: byId<HTMLButtonElement>("btn-touch-autogas")
+  },
+  () => sound.unlock()
+);
+
+function syncTouchModeUi(): void {
+  const mode = touchControls.prefs.displayMode;
+  const enabled = touchControls.isEnabled();
+  const modeLabel = mode === "auto" ? (enabled ? "觸控：自動(開)" : "觸控：自動") : mode === "on" ? "觸控：開啟" : "觸控：關閉";
+  touchModeTextEl.textContent = modeLabel;
+  btnTouchMode.classList.toggle("active", enabled);
+  document.body.classList.toggle("touch-active", enabled);
+}
+
+btnTouchMode.addEventListener("click", () => {
+  sound.unlock();
+  sound.playUiClick();
+  touchControls.cycleDisplayMode();
+  syncTouchModeUi();
+});
+syncTouchModeUi();
+
+// 全螢幕按鈕（Android / 平板 / 桌機支援；不支援的瀏覽器自動隱藏）
+if (typeof document.documentElement.requestFullscreen !== "function") {
+  btnFullscreen.style.display = "none";
+} else {
+  btnFullscreen.addEventListener("click", () => {
+    sound.unlock();
+    sound.playUiClick();
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      document.exitFullscreen().catch(() => {});
+    }
+  });
+}
 
 // ============================================================================
 // 玩家選擇與狀態（自動載入車庫改裝存檔）
@@ -254,14 +313,14 @@ const BASE_FOV = 60;
 const camera = new THREE.PerspectiveCamera(BASE_FOV, window.innerWidth / window.innerHeight, 0.5, 1500);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchCapableDevice() ? 1.35 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 canvasWrap.appendChild(renderer.domElement);
 
-// 展示間 360° 拖曳旋轉賞車
+// 展示間 360° 滑鼠／觸控拖曳旋轉賞車
 let isDraggingOrbit = false;
 let lastDragX = 0;
 renderer.domElement.addEventListener("pointerdown", (e) => {
@@ -280,6 +339,9 @@ window.addEventListener("pointermove", (e) => {
 window.addEventListener("pointerup", () => {
   isDraggingOrbit = false;
 });
+window.addEventListener("pointercancel", () => {
+  isDraggingOrbit = false;
+});
 
 const hemiLight = new THREE.HemisphereLight(0xffffff, 0x9ab3cc, 1.0);
 hemiLight.position.set(0, 220, 0);
@@ -295,11 +357,20 @@ scene.add(rimLight);
 
 const effects = new EffectsManager(scene);
 
-window.addEventListener("resize", () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+function handleViewportResize(): void {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  if (w <= 0 || h <= 0) return;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(w, h);
+}
+
+window.addEventListener("resize", handleViewportResize);
+window.addEventListener("orientationchange", () => {
+  window.setTimeout(handleViewportResize, 120);
 });
+window.visualViewport?.addEventListener("resize", handleViewportResize);
 
 // ============================================================================
 // 鍵盤控制（方向鍵／WASD、Space／Shift 甩尾、E／N／X 氮氣、M 靜音；防止捲動網頁）
@@ -904,6 +975,7 @@ function startMultiplayerRace(roster: MpPlayerInfo[], mapId: MapId, speedPreset:
 
 function beginCountdown(): void {
   clearKeys();
+  touchControls.setRaceVisible(true);
   effects.clear();
   mp.resetSyncTimer();
   if (document.activeElement instanceof HTMLElement) {
@@ -938,6 +1010,7 @@ function beginCountdown(): void {
 function returnToMenu(): void {
   sound.playUiClick();
   sound.silenceContinuous();
+  touchControls.setRaceVisible(false);
   mp.leave();
   mpRoomCodeBoxEl.style.display = "none";
   mpLobbyActionsEl.style.display = "none";
@@ -1044,6 +1117,7 @@ function updateHud(): void {
 
 function showResultScreen(): void {
   raceState = "finished";
+  touchControls.setRaceVisible(false);
   sound.silenceContinuous();
   hudEl.style.display = "none";
   countdownOverlayEl.style.display = "none";
@@ -2062,7 +2136,8 @@ function animate(now: number): void {
     }
 
     if (localRacer) {
-      const revving = keys.up || gp.throttle > 0.15;
+      const touchCd = touchControls.getInput(true);
+      const revving = keys.up || gp.throttle > 0.15 || touchCd.throttle > 0.15;
       sound.updateContinuous({
         active: true,
         speedRatio: 0,
@@ -2097,12 +2172,18 @@ function animate(now: number): void {
       sound: physicsSoundCallbacks
     };
 
+    const touchIn = touchControls.getInput(false);
     const kbSteer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
-    const mergedSteer = Math.abs(gp.steer) > 0.01 ? gp.steer : kbSteer;
-    const mergedThrottle = Math.max(keys.up ? 1 : 0, gp.throttle);
-    const mergedBrake = Math.max(keys.down ? 1 : 0, gp.brake);
-    const mergedDrift = keys.drift || gp.drift;
-    const mergedNitro = keys.nitro || gp.nitro;
+    const mergedSteer =
+      Math.abs(touchIn.steer) > 0.01
+        ? touchIn.steer
+        : Math.abs(gp.steer) > 0.01
+          ? gp.steer
+          : kbSteer;
+    const mergedThrottle = Math.max(keys.up ? 1 : 0, gp.throttle, touchIn.throttle);
+    const mergedBrake = Math.max(keys.down ? 1 : 0, gp.brake, touchIn.brake);
+    const mergedDrift = keys.drift || gp.drift || touchIn.drift;
+    const mergedNitro = keys.nitro || gp.nitro || touchIn.nitro;
 
     if (localRacer) {
       if (gp.connected && (gp.throttle > 0.1 || gp.drift || gp.nitro)) {

@@ -1,6 +1,7 @@
+import { SteamHidController, isWebHidSupported } from "./steamHid";
 import { clamp } from "./utils";
 
-export type GamepadPresetId = "standard" | "nintendo" | "custom";
+export type GamepadPresetId = "standard" | "steam" | "nintendo" | "custom";
 
 export type GamepadActionKey = "throttle" | "brake" | "drift" | "nitro";
 
@@ -87,13 +88,15 @@ interface GamepadHapticActuatorLike {
 }
 
 const STORAGE_KEY = "aero-gt-gamepad-v8";
+const STEAM_HID_VIRTUAL_INDEX = -100;
 const NAV_AXIS_THRESHOLD = 0.55;
 const NAV_REPEAT_INITIAL = 0.34;
 const NAV_REPEAT_INTERVAL = 0.15;
 
+export { isWebHidSupported };
+
 export function createDefaultGamepadSettings(preset: GamepadPresetId = "standard"): GamepadSettings {
   if (preset === "nintendo") {
-    // Switch Pro / Joy-Con：右邊 A（buttons[1]）確認/油門、下邊 B（buttons[0]）甩尾
     return {
       preset: "nintendo",
       deadzone: 0.13,
@@ -110,6 +113,24 @@ export function createDefaultGamepadSettings(preset: GamepadPresetId = "standard
       }
     };
   }
+  if (preset === "steam") {
+    // Steam 手把 / Steam Deck：雙段板機 RT/LT ＋ 標誌性左右背鍵 LG/RG 與 B/Y/LB/RB
+    return {
+      preset: "steam",
+      deadzone: 0.12,
+      sensitivity: 1.05,
+      rumbleEnabled: true,
+      steerAxis: 0,
+      rightStickAxis: 2,
+      invertSteer: false,
+      bindings: {
+        throttle: { type: "button", index: 7 }, // RT 雙段板機（同時支援 A）
+        brake: { type: "button", index: 6 },    // LT 雙段板機（同時支援 X）
+        drift: { type: "button", index: 1 },    // B（同時支援左背鍵 LG 與 LB）
+        nitro: { type: "button", index: 3 }     // Y（同時支援右背鍵 RG 與 RB）
+      }
+    };
+  }
   return {
     preset: "standard",
     deadzone: 0.13,
@@ -119,10 +140,10 @@ export function createDefaultGamepadSettings(preset: GamepadPresetId = "standard
     rightStickAxis: 2,
     invertSteer: false,
     bindings: {
-      throttle: { type: "button", index: 7 }, // RT / R2（預設同時相容 A / ✕）
-      brake: { type: "button", index: 6 },    // LT / L2（預設同時相容 X / □）
-      drift: { type: "button", index: 1 },    // B / ○（預設同時相容 LB / L1）
-      nitro: { type: "button", index: 3 }     // Y / △（預設同時相容 RB / R1）
+      throttle: { type: "button", index: 7 }, // RT / R2（同時相容 A / ✕）
+      brake: { type: "button", index: 6 },    // LT / L2（同時相容 X / □）
+      drift: { type: "button", index: 1 },    // B / ○（同時相容 LB / L1）
+      nitro: { type: "button", index: 3 }     // Y / △（同時相容 RB / R1）
     }
   };
 }
@@ -133,6 +154,21 @@ export function formatBindingLabel(binding: GamepadBinding, preset: GamepadPrese
     return `類比軸 ${binding.index} (${dirLabel})`;
   }
   const idx = binding.index;
+  if (preset === "steam") {
+    const map: Record<number, string> = {
+      0: "A (Btn 0)",
+      1: "B / 左背鍵 LG",
+      2: "X (Btn 2)",
+      3: "Y / 右背鍵 RG",
+      4: "LB (Btn 4)",
+      5: "RB (Btn 5)",
+      6: "LT 雙段板機",
+      7: "RT 雙段板機",
+      16: "左背鍵 LG (Btn 16)",
+      17: "右背鍵 RG (Btn 17)"
+    };
+    return map[idx] ?? `按鍵 ${idx}`;
+  }
   if (preset === "nintendo") {
     const map: Record<number, string> = {
       0: "B (Btn 0)",
@@ -154,13 +190,18 @@ export function formatBindingLabel(binding: GamepadBinding, preset: GamepadPrese
     4: "LB / L1 (Btn 4)",
     5: "RB / R1 (Btn 5)",
     6: "LT / L2 (Btn 6)",
-    7: "RT / R2 (Btn 7)"
+    7: "RT / R2 (Btn 7)",
+    16: "左背鍵 LG (Btn 16)",
+    17: "右背鍵 RG (Btn 17)"
   };
   return map[idx] ?? `按鍵 ${idx}`;
 }
 
 export function formatGamepadName(rawId: string): string {
   const s = (rawId || "").toLowerCase();
+  if (s.includes("steam deck") || s.includes("1205")) return "Steam Deck 控制器";
+  if (s.includes("steam controller") || s.includes("28de") || s.includes("valve")) return "Steam 手把";
+  if (s.includes("steam virtual")) return "Steam 虛擬手把";
   if (s.includes("dualsense") || s.includes("054c-0ce6")) return "PS5 DualSense 手把";
   if (s.includes("dualshock") || s.includes("054c") || s.includes("playstation")) return "PlayStation 手把";
   if (s.includes("xbox") || s.includes("xinput") || s.includes("045e")) return "Xbox 控制器";
@@ -197,7 +238,7 @@ function applyStickCurve(raw: number, deadzone: number, sensitivity = 1.0): numb
   return clamp(Math.sign(raw) * Math.pow(norm, 1.28) * sensitivity, -1, 1);
 }
 
-function readBindingValue(gp: Gamepad, binding: GamepadBinding): number {
+function readBindingValueFromPad(gp: Gamepad, binding: GamepadBinding): number {
   if (binding.type === "button") {
     const raw = btnValue(gp, binding.index);
     return raw > 0.06 ? clamp((raw - 0.06) / 0.94, 0, 1) : 0;
@@ -205,7 +246,18 @@ function readBindingValue(gp: Gamepad, binding: GamepadBinding): number {
   const axisVal = gp.axes[binding.index] ?? binding.baseline;
   const delta = (axisVal - binding.baseline) * binding.dir;
   if (delta <= 0.08) return 0;
-  // 若基準值在 -1（常見非標準板機），滿行程為 2；若在 0，滿行程為 1
+  const fullSpan = Math.abs(binding.baseline) > 0.6 ? 1.9 : 0.92;
+  return clamp((delta - 0.08) / fullSpan, 0, 1);
+}
+
+function readBindingValueFromVirtual(buttons: number[], axes: number[], binding: GamepadBinding): number {
+  if (binding.type === "button") {
+    const raw = buttons[binding.index] ?? 0;
+    return raw > 0.06 ? clamp((raw - 0.06) / 0.94, 0, 1) : 0;
+  }
+  const axisVal = axes[binding.index] ?? binding.baseline;
+  const delta = (axisVal - binding.baseline) * binding.dir;
+  if (delta <= 0.08) return 0;
   const fullSpan = Math.abs(binding.baseline) > 0.6 ? 1.9 : 0.92;
   return clamp((delta - 0.08) / fullSpan, 0, 1);
 }
@@ -214,6 +266,7 @@ export class GamepadManager {
   connected = false;
   label = "";
   settings: GamepadSettings;
+  readonly steamHid: SteamHidController;
 
   private activeIndex: number | null = null;
   private pinnedIndex: number | null = null;
@@ -235,6 +288,38 @@ export class GamepadManager {
     this.settings = this.loadSettings();
     this.lastFrameState = this.emptyFrame();
 
+    this.steamHid = new SteamHidController((isConn, hidLabel) => {
+      if (isConn) {
+        // 首次接上 Steam 手把時若仍是標準預設，自動切換為最順手的 Steam 配置
+        if (this.settings.preset === "standard") {
+          this.applyPreset("steam");
+        }
+        this.activeIndex = STEAM_HID_VIRTUAL_INDEX;
+        this.connected = true;
+        this.label = hidLabel;
+        this.prevButtons = [];
+        this.cb.onConnectionChange?.(true, hidLabel);
+      } else {
+        if (this.activeIndex === STEAM_HID_VIRTUAL_INDEX) this.activeIndex = null;
+        if (this.pinnedIndex === STEAM_HID_VIRTUAL_INDEX) this.pinnedIndex = null;
+        const next = this.findActiveBrowserGamepad();
+        if (next) {
+          this.activeIndex = next.index;
+          this.connected = true;
+          this.label = formatGamepadName(next.id);
+          this.cb.onConnectionChange?.(true, this.label);
+        } else {
+          this.connected = false;
+          this.label = "";
+          this.prevButtons = [];
+          this.cb.onConnectionChange?.(false, "");
+        }
+      }
+    });
+
+    // 若使用者先前已授權過 Steam 手把 WebHID，啟動時自動靜默重連
+    this.steamHid.tryReconnectPaired().catch(() => {});
+
     if (typeof window !== "undefined") {
       window.addEventListener("gamepadconnected", (e: Event) => {
         const gp = (e as GamepadEvent).gamepad;
@@ -243,6 +328,14 @@ export class GamepadManager {
         this.connected = true;
         this.label = formatGamepadName(gp.id);
         this.prevButtons = [];
+        // 若偵測到 Steam Controller / Steam Deck 且還在預設模式，自動套用 Steam 鍵位
+        const lower = gp.id.toLowerCase();
+        if (
+          this.settings.preset === "standard" &&
+          (lower.includes("steam") || lower.includes("valve") || lower.includes("28de"))
+        ) {
+          this.applyPreset("steam");
+        }
         this.cb.onConnectionChange?.(true, this.label);
       });
 
@@ -250,11 +343,16 @@ export class GamepadManager {
         const gp = (e as GamepadEvent).gamepad;
         if (gp && this.activeIndex === gp.index) this.activeIndex = null;
         if (gp && this.pinnedIndex === gp.index) this.pinnedIndex = null;
-        const next = this.findActiveGamepad();
+        const next = this.findActiveBrowserGamepad();
         if (next) {
           this.activeIndex = next.index;
           this.connected = true;
           this.label = formatGamepadName(next.id);
+          this.cb.onConnectionChange?.(true, this.label);
+        } else if (this.steamHid.connected) {
+          this.activeIndex = STEAM_HID_VIRTUAL_INDEX;
+          this.connected = true;
+          this.label = this.steamHid.label;
           this.cb.onConnectionChange?.(true, this.label);
         } else {
           this.connected = false;
@@ -297,7 +395,7 @@ export class GamepadManager {
       if (!raw) return def;
       const p = JSON.parse(raw) as Partial<GamepadSettings>;
       const preset: GamepadPresetId =
-        p.preset === "nintendo" || p.preset === "custom" ? p.preset : "standard";
+        p.preset === "nintendo" || p.preset === "steam" || p.preset === "custom" ? p.preset : "standard";
       return {
         preset,
         deadzone: clamp(Number(p.deadzone ?? def.deadzone), 0.04, 0.35),
@@ -335,7 +433,16 @@ export class GamepadManager {
     this.saveSettings();
   }
 
-  getAllGamepads(): Gamepad[] {
+  async connectSteamHid(): Promise<{ ok: boolean; message: string }> {
+    const res = await this.steamHid.connectInteractive();
+    if (res.ok) {
+      this.pinnedIndex = STEAM_HID_VIRTUAL_INDEX;
+      this.activeIndex = STEAM_HID_VIRTUAL_INDEX;
+    }
+    return res;
+  }
+
+  getAllBrowserGamepads(): Gamepad[] {
     if (typeof navigator === "undefined" || typeof navigator.getGamepads !== "function") {
       return [];
     }
@@ -349,7 +456,16 @@ export class GamepadManager {
   }
 
   selectGamepad(index: number): void {
-    const list = this.getAllGamepads();
+    if (index === STEAM_HID_VIRTUAL_INDEX && this.steamHid.connected) {
+      this.pinnedIndex = STEAM_HID_VIRTUAL_INDEX;
+      this.activeIndex = STEAM_HID_VIRTUAL_INDEX;
+      this.connected = true;
+      this.label = this.steamHid.label;
+      this.prevButtons = [];
+      this.cb.onConnectionChange?.(true, this.label);
+      return;
+    }
+    const list = this.getAllBrowserGamepads();
     const target = list.find((g) => g.index === index);
     if (!target) return;
     this.pinnedIndex = target.index;
@@ -361,19 +477,23 @@ export class GamepadManager {
   }
 
   rescan(): GamepadDeviceSummary[] {
-    const list = this.getAllGamepads();
+    const list = this.getAllBrowserGamepads();
     if (list.length > 0 && this.activeIndex == null) {
       this.activeIndex = list[0].index;
       this.connected = true;
       this.label = formatGamepadName(list[0].id);
+      this.cb.onConnectionChange?.(true, this.label);
+    } else if (this.steamHid.connected && this.activeIndex == null) {
+      this.activeIndex = STEAM_HID_VIRTUAL_INDEX;
+      this.connected = true;
+      this.label = this.steamHid.label;
       this.cb.onConnectionChange?.(true, this.label);
     }
     return this.getDeviceSummaries();
   }
 
   getDeviceSummaries(): GamepadDeviceSummary[] {
-    const list = this.getAllGamepads();
-    return list.map((gp) => ({
+    const list: GamepadDeviceSummary[] = this.getAllBrowserGamepads().map((gp) => ({
       index: gp.index,
       id: gp.id,
       label: formatGamepadName(gp.id),
@@ -383,13 +503,26 @@ export class GamepadManager {
       hasRumble: hasRumbleSupport(gp),
       active: gp.index === this.activeIndex
     }));
+
+    if (this.steamHid.connected) {
+      list.unshift({
+        index: STEAM_HID_VIRTUAL_INDEX,
+        id: "Valve Steam Controller (WebHID)",
+        label: this.steamHid.label,
+        mapping: "steam-hid",
+        buttonsCount: 18,
+        axesCount: 4,
+        hasRumble: true,
+        active: this.activeIndex === STEAM_HID_VIRTUAL_INDEX
+      });
+    }
+    return list;
   }
 
-  private findActiveGamepad(): Gamepad | null {
-    const list = this.getAllGamepads();
+  private findActiveBrowserGamepad(): Gamepad | null {
+    const list = this.getAllBrowserGamepads();
     if (list.length === 0) return null;
 
-    // 若未手動鎖定裝置，偵測哪支手把正在被按下／推動就自動切換過去（避免被虛擬裝置 slot 0 卡死！）
     if (this.pinnedIndex == null && list.length > 1) {
       for (const gp of list) {
         const anyBtn = gp.buttons.some((b) => b && (b.pressed || b.value > 0.5));
@@ -406,7 +539,7 @@ export class GamepadManager {
       }
     }
 
-    if (this.pinnedIndex != null) {
+    if (this.pinnedIndex != null && this.pinnedIndex !== STEAM_HID_VIRTUAL_INDEX) {
       const pinned = list.find((g) => g.index === this.pinnedIndex);
       if (pinned) {
         this.activeIndex = pinned.index;
@@ -415,22 +548,60 @@ export class GamepadManager {
       this.pinnedIndex = null;
     }
 
-    if (this.activeIndex != null) {
+    if (this.activeIndex != null && this.activeIndex !== STEAM_HID_VIRTUAL_INDEX) {
       const current = list.find((g) => g.index === this.activeIndex);
       if (current) return current;
     }
 
-    // 優先挑 mapping === "standard" 的實體手把
     const std = list.find((g) => g.mapping === "standard");
     const picked = std ?? list[0];
     this.activeIndex = picked.index;
     return picked;
   }
 
-  // 開始自訂按鍵錄製（按下手把任一鍵或類比板機即可綁定）
+  private getSteamHidVirtualArrays(): { buttons: number[]; axes: number[] } {
+    const s = this.steamHid.getSnapshot();
+    const buttons = new Array<number>(18).fill(0);
+    buttons[0] = s.a ? 1 : 0;
+    buttons[1] = s.b ? 1 : 0;
+    buttons[2] = s.x ? 1 : 0;
+    buttons[3] = s.y ? 1 : 0;
+    buttons[4] = s.lb ? 1 : 0;
+    buttons[5] = s.rb ? 1 : 0;
+    buttons[6] = s.lt;
+    buttons[7] = s.rt;
+    buttons[8] = s.back ? 1 : 0;
+    buttons[9] = s.start ? 1 : 0;
+    buttons[12] = s.up ? 1 : 0;
+    buttons[13] = s.down ? 1 : 0;
+    buttons[14] = s.left ? 1 : 0;
+    buttons[15] = s.right ? 1 : 0;
+    buttons[16] = s.lg ? 1 : 0; // 左背鍵 LG
+    buttons[17] = s.rg ? 1 : 0; // 右背鍵 RG
+    const axes = [s.lx, s.ly, s.rx, 0];
+    return { buttons, axes };
+  }
+
+  private isUsingSteamHid(): boolean {
+    if (!this.steamHid.connected) return false;
+    if (this.pinnedIndex === STEAM_HID_VIRTUAL_INDEX) return true;
+    if (this.activeIndex === STEAM_HID_VIRTUAL_INDEX) return true;
+    return this.getAllBrowserGamepads().length === 0;
+  }
+
   startCaptureBinding(action: GamepadActionKey): Promise<GamepadBinding | null> {
     this.cancelCaptureBinding();
-    const gp = this.findActiveGamepad();
+    if (this.isUsingSteamHid()) {
+      const { buttons, axes } = this.getSteamHidVirtualArrays();
+      this.capturingAction = action;
+      this.captureAxisBaselines = [...axes];
+      this.capturePrevButtons = buttons.map((v) => v > 0.5);
+      return new Promise((resolve) => {
+        this.captureResolve = resolve;
+      });
+    }
+
+    const gp = this.findActiveBrowserGamepad();
     if (!gp) return Promise.resolve(null);
 
     this.capturingAction = action;
@@ -451,17 +622,11 @@ export class GamepadManager {
     }
   }
 
-  isCapturing(): boolean {
-    return this.capturingAction !== null;
-  }
-
-  private pollCapture(gp: Gamepad): void {
+  private pollCaptureArrays(btnValues: number[], axes: number[]): void {
     if (!this.capturingAction || !this.captureResolve) return;
 
-    // 1. 偵測新按下的按鍵（含標準 RT/LT）
-    for (let i = 0; i < gp.buttons.length; i++) {
-      const b = gp.buttons[i];
-      const pressed = !!(b && (b.pressed || b.value > 0.55));
+    for (let i = 0; i < btnValues.length; i++) {
+      const pressed = btnValues[i] > 0.55;
       if (pressed && !this.capturePrevButtons[i]) {
         const binding: GamepadBinding = { type: "button", index: i };
         this.settings.bindings[this.capturingAction] = binding;
@@ -470,17 +635,16 @@ export class GamepadManager {
         const resolve = this.captureResolve;
         this.captureResolve = null;
         this.capturingAction = null;
-        this.prevButtons = gp.buttons.map((btn) => !!(btn && (btn.pressed || btn.value > 0.5)));
+        this.prevButtons = btnValues.map((v) => v > 0.5);
         resolve(binding);
         return;
       }
       this.capturePrevButtons[i] = pressed;
     }
 
-    // 2. 偵測大幅移動的類比軸（相容非標準手把將板機做在 axis 上）
-    for (let i = 0; i < gp.axes.length; i++) {
+    for (let i = 0; i < axes.length; i++) {
       const base = this.captureAxisBaselines[i] ?? 0;
-      const cur = gp.axes[i] ?? 0;
+      const cur = axes[i] ?? 0;
       const diff = cur - base;
       if (Math.abs(diff) > 0.65) {
         const binding: GamepadBinding = {
@@ -519,7 +683,92 @@ export class GamepadManager {
   }
 
   poll(dt: number): GamepadFrameState {
-    const gp = this.findActiveGamepad();
+    // 路徑 1：Valve Steam Controller WebHID 直連模式（免開 Steam！）
+    if (this.isUsingSteamHid()) {
+      const { buttons, axes } = this.getSteamHidVirtualArrays();
+      if (!this.connected || this.activeIndex !== STEAM_HID_VIRTUAL_INDEX) {
+        this.activeIndex = STEAM_HID_VIRTUAL_INDEX;
+        this.connected = true;
+        this.label = this.steamHid.label;
+      }
+
+      if (this.capturingAction) {
+        this.pollCaptureArrays(buttons, axes);
+        this.lastFrameState = { ...this.emptyFrame(), connected: true, label: this.label };
+        return this.lastFrameState;
+      }
+
+      const curBtns = buttons.map((v) => v > 0.5);
+      const justPressed = (idx: number): boolean => !!curBtns[idx] && !this.prevButtons[idx];
+
+      const lx = axes[0] ?? 0;
+      const ly = axes[1] ?? 0;
+      const rx = axes[2] ?? 0;
+
+      const steerSign = this.settings.invertSteer ? 1 : -1;
+      const stickSteer = steerSign * applyStickCurve(lx, this.settings.deadzone, this.settings.sensitivity);
+      const dpadSteer = (curBtns[14] ? 1 : 0) - (curBtns[15] ? 1 : 0);
+      const steer = Math.abs(stickSteer) > 0.01 ? stickSteer : dpadSteer;
+
+      const b = this.settings.bindings;
+      const isCustom = this.settings.preset === "custom";
+      let throttle = readBindingValueFromVirtual(buttons, axes, b.throttle);
+      let brake = readBindingValueFromVirtual(buttons, axes, b.brake);
+      let drift = readBindingValueFromVirtual(buttons, axes, b.drift) > 0.35;
+      let nitro = readBindingValueFromVirtual(buttons, axes, b.nitro) > 0.35;
+
+      if (!isCustom) {
+        throttle = Math.max(throttle, curBtns[0] ? 1 : 0);
+        brake = Math.max(brake, curBtns[2] ? 1 : 0);
+        // Steam 手把專屬：左背鍵 LG (16) 與 LB (4) 皆可甩尾；右背鍵 RG (17) 與 RB (5) 皆可氮氣！
+        drift = drift || curBtns[4] || curBtns[16];
+        nitro = nitro || curBtns[5] || curBtns[17];
+      }
+
+      const rightStickX = applyStickCurve(rx, 0.1, 1.0);
+      const navUp = this.tickNavRepeat("up", curBtns[12] || ly < -NAV_AXIS_THRESHOLD, dt);
+      const navDown = this.tickNavRepeat("down", curBtns[13] || ly > NAV_AXIS_THRESHOLD, dt);
+      const navLeft = this.tickNavRepeat("left", curBtns[14] || lx < -NAV_AXIS_THRESHOLD, dt);
+      const navRight = this.tickNavRepeat("right", curBtns[15] || lx > NAV_AXIS_THRESHOLD, dt);
+
+      const confirm = justPressed(0);
+      const cancel = justPressed(1);
+      const tabPrev = justPressed(4) || justPressed(16);
+      const tabNext = justPressed(5) || justPressed(17);
+      const startPressed = justPressed(9);
+      const mutePressed = justPressed(8);
+
+      const revHeld = readBindingValueFromVirtual(buttons, axes, b.throttle) > 0.35;
+      const revPressed = revHeld && !this.prevRevHeld;
+      this.prevRevHeld = revHeld;
+      this.prevButtons = curBtns;
+
+      this.lastFrameState = {
+        connected: true,
+        label: this.label,
+        steer,
+        throttle,
+        brake,
+        drift,
+        nitro,
+        rightStickX,
+        navUp,
+        navDown,
+        navLeft,
+        navRight,
+        confirm,
+        cancel,
+        tabPrev,
+        tabNext,
+        startPressed,
+        mutePressed,
+        revPressed
+      };
+      return this.lastFrameState;
+    }
+
+    // 路徑 2：瀏覽器標準 Gamepad API（Steam 執行中 / Steam Deck / Xbox / PS / Switch）
+    const gp = this.findActiveBrowserGamepad();
     if (!gp) {
       if (this.connected) {
         this.connected = false;
@@ -542,9 +791,9 @@ export class GamepadManager {
       this.cb.onConnectionChange?.(true, this.label);
     }
 
-    // 若正在錄製自訂按鍵，攔截輸入避免誤觸選單
     if (this.capturingAction) {
-      this.pollCapture(gp);
+      const btnVals = gp.buttons.map((b) => (b ? (typeof b.value === "number" ? b.value : b.pressed ? 1 : 0) : 0));
+      this.pollCaptureArrays(btnVals, Array.from(gp.axes));
       this.lastFrameState = { ...this.emptyFrame(), connected: true, label: this.label };
       return this.lastFrameState;
     }
@@ -565,15 +814,15 @@ export class GamepadManager {
     const dpadSteer = (dpadLeft ? 1 : 0) - (dpadRight ? 1 : 0);
     const steer = Math.abs(stickSteer) > 0.01 ? stickSteer : dpadSteer;
 
-    // 依設定讀取油門／煞車／甩尾／氮氣（預設模式同時保留順手備用鍵）
     const b = this.settings.bindings;
     const isNintendo = this.settings.preset === "nintendo";
+    const isSteam = this.settings.preset === "steam";
     const isCustom = this.settings.preset === "custom";
 
-    let throttle = readBindingValue(gp, b.throttle);
-    let brake = readBindingValue(gp, b.brake);
-    let drift = readBindingValue(gp, b.drift) > 0.35;
-    let nitro = readBindingValue(gp, b.nitro) > 0.35;
+    let throttle = readBindingValueFromPad(gp, b.throttle);
+    let brake = readBindingValueFromPad(gp, b.brake);
+    let drift = readBindingValueFromPad(gp, b.drift) > 0.35;
+    let nitro = readBindingValueFromPad(gp, b.nitro) > 0.35;
 
     if (!isCustom) {
       if (isNintendo) {
@@ -584,8 +833,8 @@ export class GamepadManager {
       } else {
         throttle = Math.max(throttle, btnPressed(gp, 0) ? 1 : 0);
         brake = Math.max(brake, btnPressed(gp, 2) ? 1 : 0);
-        drift = drift || btnPressed(gp, 4);
-        nitro = nitro || btnPressed(gp, 5);
+        drift = drift || btnPressed(gp, 4) || (isSteam && btnPressed(gp, 16));
+        nitro = nitro || btnPressed(gp, 5) || (isSteam && btnPressed(gp, 17));
       }
     }
 
@@ -603,7 +852,7 @@ export class GamepadManager {
     const startPressed = justPressed(9);
     const mutePressed = justPressed(8);
 
-    const revHeld = readBindingValue(gp, b.throttle) > 0.35;
+    const revHeld = readBindingValueFromPad(gp, b.throttle) > 0.35;
     const revPressed = revHeld && !this.prevRevHeld;
     this.prevRevHeld = revHeld;
     this.prevButtons = curBtns;
@@ -633,8 +882,33 @@ export class GamepadManager {
   }
 
   getDiagnostics(): GamepadDiagnostics {
-    const gp = this.findActiveGamepad();
     const devices = this.getDeviceSummaries();
+
+    if (this.isUsingSteamHid()) {
+      const snap = this.steamHid.getSnapshot();
+      return {
+        connected: true,
+        devices,
+        activeIndex: STEAM_HID_VIRTUAL_INDEX,
+        activeLabel: this.steamHid.label,
+        mapping: "steam-hid",
+        hasRumble: true,
+        axes: [
+          Math.round(snap.lx * 100) / 100,
+          Math.round(snap.ly * 100) / 100,
+          Math.round(snap.rx * 100) / 100,
+          0
+        ],
+        pressedButtons: snap.pressedIndices,
+        steer: this.lastFrameState.steer,
+        throttle: this.lastFrameState.throttle,
+        brake: this.lastFrameState.brake,
+        drift: this.lastFrameState.drift,
+        nitro: this.lastFrameState.nitro
+      };
+    }
+
+    const gp = this.findActiveBrowserGamepad();
     if (!gp) {
       return {
         connected: false,
@@ -677,7 +951,12 @@ export class GamepadManager {
 
   rumble(strongMagnitude: number, weakMagnitude: number, durationMs: number, minGapMs = 60, force = false): void {
     if (!this.settings.rumbleEnabled && !force) return;
-    const gp = this.findActiveGamepad();
+    if (this.isUsingSteamHid()) {
+      this.steamHid.pulseHaptic(Math.max(strongMagnitude, weakMagnitude), durationMs);
+      return;
+    }
+
+    const gp = this.findActiveBrowserGamepad();
     if (!gp) return;
     const now = performance.now();
     if (!force && now - this.lastRumbleAt < minGapMs) return;

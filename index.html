@@ -316,8 +316,8 @@
           </div>
         </div>
         <p class="manual-footnote">
-          • 支援手機、平板觸控與 Xbox / PS / Switch 藍牙・USB 手把；建議手機橫放＋按右上角 ⛶ 全螢幕獲得最佳視野！<br />
-          • 依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝；所有改裝會自動存檔。
+          • 支援手機／平板多點觸控，以及 <strong>Steam 手把（含 USB/接收器直連與 LG/RG 背鍵）、Steam Deck</strong>、Xbox、PS、Switch 手把！<br />
+          • 依序通過 12 個檢查點、最快跑完 <strong id="rule-laps-text">3</strong> 圈獲勝；所有改裝與手把設定會自動存檔。
         </p>
         <button id="btn-open-gp-modal" class="action-btn primary gp-open-inline-btn" type="button">
           🎮 開啟手把連接測試 ／ 自訂按鍵設定
@@ -389,12 +389,13 @@
       </div>
 
       <div id="gp-status-banner" class="gp-status-banner">
-        尚未偵測到手把：請先用 USB 或藍牙將手把連上電腦／手機，接著<strong>按一下手把上的任意鍵</strong>喚醒瀏覽器偵測！
+        尚未偵測到手把：請先用 USB 或藍牙將手把連上電腦／手機，接著<strong>按一下手把上的任意鍵</strong>喚醒瀏覽器偵測！使用 <strong>Steam 手把</strong>（未開 Steam 時）可直接點下方「🔌 直連 Steam 手把」。
       </div>
 
       <div id="gp-device-list" class="gp-device-list"></div>
 
       <div class="gp-tool-row">
+        <button id="btn-gp-steam-hid" class="mini-btn steam-hid-btn" type="button">🔌 直連 Steam 手把（USB / 接收器）</button>
         <button id="btn-gp-rescan" class="mini-btn primary" type="button">🔄 重新掃描手把</button>
         <button id="btn-gp-rumble-test" class="mini-btn" type="button">📳 測試手把震動</button>
       </div>
@@ -426,11 +427,12 @@
       </div>
 
       <div class="gp-section">
-        <div class="gp-section-title">按鍵配置（可套用預設，或點「改鍵」支援任意品牌／副廠手把）</div>
+        <div class="gp-section-title">按鍵配置（Steam 手把自動支援左背鍵 LG 甩尾 ／ 右背鍵 RG 氮氣）</div>
         <div id="gp-preset-pills" class="seg-group">
-          <button class="seg-btn selected" type="button" data-gppreset="standard">Xbox / PS 標準</button>
-          <button class="seg-btn" type="button" data-gppreset="nintendo">Nintendo Switch</button>
-          <button class="seg-btn" type="button" data-gppreset="custom" disabled>自訂配置</button>
+          <button class="seg-btn selected" type="button" data-gppreset="standard">Xbox / PS</button>
+          <button class="seg-btn" type="button" data-gppreset="steam">Steam 手把</button>
+          <button class="seg-btn" type="button" data-gppreset="nintendo">Switch</button>
+          <button class="seg-btn" type="button" data-gppreset="custom" disabled>自訂</button>
         </div>
         <div id="gp-bind-grid" class="gp-bind-grid"></div>
       </div>

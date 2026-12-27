@@ -624,6 +624,17 @@ kbd.k-gp {
   margin-bottom: 14px;
 }
 
+.steam-hid-btn {
+  background: linear-gradient(135deg, #1b2838, #2a475e);
+  border-color: #66c0f4;
+  color: #e0f2fe;
+}
+
+.steam-hid-btn:hover {
+  border-color: var(--gold);
+  filter: brightness(1.14);
+}
+
 .gp-section {
   background: rgba(15, 28, 52, 0.65);
   border: 1px solid rgba(148, 163, 184, 0.24);

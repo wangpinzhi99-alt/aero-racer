@@ -1808,14 +1808,20 @@ function refreshGamepadModalLive(): void {
 
   if (diag.connected) {
     gpStatusBannerEl.classList.add("connected");
-    const modeTag = diag.mapping === "standard" ? "標準配置（即插即玩）" : "原始 HID 模式（可點下方「改鍵」自訂）";
+    const modeTag =
+      diag.mapping === "steam-hid"
+        ? "Steam WebHID 直連（支援背鍵 LG/RG 與觸覺震動）"
+        : diag.mapping === "standard"
+          ? "標準配置（即插即玩）"
+          : "原始 HID 模式（可點下方「改鍵」自訂）";
+    const slotTag = diag.mapping === "steam-hid" ? "USB / 接收器直連" : `槽位 #${(diag.activeIndex ?? 0) + 1}`;
     const rumbleTag = diag.hasRumble ? "支援震動" : "無震動馬達";
     gpStatusBannerEl.innerHTML =
-      `已連線：<strong>${escapeHtml(diag.activeLabel)}</strong>（槽位 #${(diag.activeIndex ?? 0) + 1} · ${modeTag} · ${rumbleTag}）`;
+      `已連線：<strong>${escapeHtml(diag.activeLabel)}</strong>（${slotTag} · ${modeTag} · ${rumbleTag}）`;
   } else {
     gpStatusBannerEl.classList.remove("connected");
     gpStatusBannerEl.innerHTML =
-      "尚未偵測到手把：請先用 USB 或藍牙將手把連上電腦／手機，接著<strong>按一下手把上的任意鍵</strong>喚醒瀏覽器偵測！";
+      "尚未偵測到手把：請先用 USB 或藍牙將手把連上裝置並<strong>按任意鍵</strong>喚醒；使用 <strong>Steam 手把</strong>（未開 Steam 時）可直接點下方「🔌 直連 Steam 手把」！";
   }
 
   const deviceKey = diag.devices.map((d) => `${d.index}:${d.active ? 1 : 0}:${d.label}`).join("|");
@@ -1828,7 +1834,7 @@ function refreshGamepadModalLive(): void {
         .map(
           (d) => `
           <button type="button" class="gp-device-btn ${d.active ? "active" : ""}" data-gpdevice="${d.index}">
-            #${d.index + 1} ${escapeHtml(d.label)}${d.active ? " ✓ 使用中" : ""}
+            ${d.mapping === "steam-hid" ? "🔌" : `#${d.index + 1}`} ${escapeHtml(d.label)}${d.active ? " ✓ 使用中" : ""}
           </button>`
         )
         .join("");
@@ -1837,6 +1843,7 @@ function refreshGamepadModalLive(): void {
           sound.playUiClick();
           gamepad.selectGamepad(Number(btn.dataset.gpdevice));
           lastRenderedDeviceKey = "";
+          renderGamepadSettingsUi();
           refreshGamepadModalLive();
         });
       });
@@ -1844,7 +1851,6 @@ function refreshGamepadModalLive(): void {
   }
 
   // 即時轉向／油門／煞車／按鍵顯示
-  // steer: +1 左轉 → 畫面往左（0%）、-1 右轉 → 畫面往右（100%）
   const steerPctPos = clamp(50 - diag.steer * 46, 4, 96);
   gpMeterSteerEl.style.left = `${steerPctPos.toFixed(1)}%`;
   const steerDisplay = Math.round(-diag.steer * 100);
@@ -1899,10 +1905,28 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape" && gamepadModalOpen) closeGamepadModal();
 });
 
+const btnGpSteamHid = byId<HTMLButtonElement>("btn-gp-steam-hid");
+btnGpSteamHid.addEventListener("click", async () => {
+  sound.unlock();
+  sound.playUiClick();
+  const res = await gamepad.connectSteamHid();
+  if (res.ok) {
+    sound.playUpgradeWrench();
+    gamepad.rumble(0.55, 0.75, 220, 0, true);
+    lastRenderedDeviceKey = "";
+    renderGamepadSettingsUi();
+    refreshGamepadModalLive();
+  } else {
+    gpStatusBannerEl.classList.remove("connected");
+    gpStatusBannerEl.textContent = res.message;
+  }
+});
+
 btnGpRescan.addEventListener("click", () => {
   sound.playUiClick();
   gamepad.rescan();
   lastRenderedDeviceKey = "";
+  renderGamepadSettingsUi();
   refreshGamepadModalLive();
 });
 
